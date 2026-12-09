@@ -66,28 +66,30 @@ npm install n8n-nodes-rentman
 
 ## Supported Resources
 
-67 resources covering the full Rentman API v1.21.0: every one of its 327 operations, and every writable field except three that have no effect: Task Public (Rentman rejects every value), Crew Availability Last Updated/Last Updater and Stock Movement API Client (Rentman sets them itself). Resources marked **✏️** support write operations. **Get For Parent** lists the records of a parent through Rentman's sub-collection endpoints (e.g. the crew of a project or the payments of an invoice).
+71 resources covering the full Rentman API v1.22.1: every one of its 367 operations, and every writable field except four that have no effect: Task Public and Received Note Classified (Rentman rejects every value), Crew Availability Last Updated/Last Updater and Stock Movement API Client (Rentman sets them itself). Resources marked **✏️** support write operations. **Get For Parent** lists the records of a parent through Rentman's sub-collection endpoints (e.g. the crew of a project or the payments of an invoice).
 
 | Category | Resource | Operations |
 |---|---|---|
 | **Contacts** | Contact ✏️ | Create, Delete, Get, Get Many, Update |
 | | Contact Person ✏️ | Create, Delete, Get, Get Many, Get For Parent, Update |
-| **Projects** | Project ✏️ | Create, Create From Template, Get, Get Many, Set Client, Set Location, Set Type, Update |
-| | Subproject ✏️ | Create, Get, Get Many, Get For Parent, Put In Planning, Set In Financial, Set Location, Take Out Of Planning, Update |
+| **Projects** | Project ✏️ | Add Function From Default, Cancel, Create, Create From Template, Get, Get Many, Reserve Equipment, Set Client, Set Location, Set Status, Set Type, Update |
+| | Subproject ✏️ | Cancel, Create, Get, Get Many, Get For Parent, Put In Planning, Set In Financial, Set Location, Set Status, Take Out Of Planning, Update |
 | | Contract | Get, Get Many, Get For Parent |
 | | Quote | Get, Get Many, Get For Parent |
 | | Project Crew | Get, Get Many, Get For Parent |
-| | Project Equipment | Get, Get Many, Get For Parent |
-| | Project Equipment Group | Get, Get Many, Get For Parent |
-| | Project Function ✏️ | Create, Get, Get Many, Get For Parent |
+| | Project Equipment ✏️ | Add To Combination, Change Times, Delete, Get, Get Many, Get For Parent, Update |
+| | Project Equipment Group ✏️ | Add Equipment, Create, Delete, Get, Get Many, Get For Parent, Update |
+| | Project Function ✏️ | Change Times, Create, Get, Get Many, Get For Parent, Update |
 | | Project Function Group ✏️ | Create, Get, Get Many, Get For Parent |
 | | Project Request ✏️ | Create, Delete, Get, Get Many, Update |
+| | Project Time ✏️ | Create, Delete, Get, Get Connected Items, Get Many, Get For Parent |
+| | Default Function | Get, Get Many |
 | | Project Request Equipment ✏️ | Create, Delete, Get, Get Many, Get For Parent, Update |
 | | Project Type | Get, Get Many |
 | | Project Vehicle | Get, Get Many, Get For Parent |
 | **Crew & HR** | Crew | Get, Get Many |
 | | Crew Availability ✏️ | Create, Delete, Get, Get Many, Get For Parent, Update |
-| | Crew Rate | Get, Get Many, Get For Parent |
+| | Crew Rate ✏️ | Add Custom Rate, Create, Delete, Get, Get Many, Get For Parent, Set Default Rate |
 | | Appointment ✏️ | Create, Delete, Get, Get Many, Get For Parent, Update |
 | | Appointment Crew ✏️ | Create, Delete, Get, Get Many, Get For Parent, Update |
 | | Invitation | Get, Get Many, Get For Parent |
@@ -96,7 +98,7 @@ npm install n8n-nodes-rentman
 | | Leave Type | Get, Get Many |
 | | Time Registration ✏️ | Create, Create For Leave Request, Delete, Get, Get Many, Get For Parent, Update |
 | | Time Registration Activity | Get, Get Many, Get For Parent |
-| **Equipment & Stock** | Equipment ✏️ | Create, Get, Get Many, Update |
+| **Equipment & Stock** | Equipment ✏️ | Create, Get, Get Availability, Get Many, Update |
 | | Accessory ✏️ | Create, Delete, Get, Get Many, Get For Parent, Update |
 | | Actual Content | Get, Get Many, Get For Parent |
 | | Alternative ✏️ | Create, Delete, Get, Get Many, Get For Equipment, Update |
@@ -122,15 +124,17 @@ npm install n8n-nodes-rentman
 | | Folder ✏️ | Create, Get, Get Many, Update |
 | **Rates & Pricing** | Factor | Get, Get Many, Get For Parent |
 | | Factor Group | Get, Get Many |
-| | Rate | Get, Get Many |
+| | Rate ✏️ | Archive, Create, Get, Get Many, Unarchive, Update |
 | | Rate Factor | Get, Get Many, Get For Parent |
 | | Tax Class | Get, Get Many |
+| | Tax Schema | Get, Get Many |
 | | Ledger Code | Get, Get Many |
 | **Tasks** | Task ✏️ | Create, Create For Parent, Create Subtask, Create Task Assignment, Delete, Get, Get Many, Get File Folders, Get Files, Get For Parent, Get Subtasks, Get Task Assignments, Update |
 | | Task Status ✏️ | Create, Delete, Get, Get Many, Update |
 | | Subtask ✏️ | Delete, Get, Get Many, Update |
 | | Task Assignment ✏️ | Delete, Get, Get Many, Update |
 | **Misc** | Extra Input Field | Get, Get Many |
+| | Received Note ✏️ | Create, Get, Get Many, Update |
 | | Project Status | Get, Get Many |
 | | Project Template | Get, Get Many |
 | | Status | Get, Get Many |
@@ -180,6 +184,8 @@ Item, link and child fields can be expanded, as can custom fields of an item typ
 ---
 
 ## Upgrading
+
+Workflows saved with 26.8.0 keep validating and keep every value they set after upgrading to 26.9.0; nothing was removed or renamed. Check the **26.9.0-1.22.1** section of [CHANGELOG.md](CHANGELOG.md).
 
 Workflows saved with 26.7.0 keep validating and keep every value they set after upgrading to 26.8.0; nothing was removed or renamed. Check the **26.8.0-1.21.0** section of [CHANGELOG.md](CHANGELOG.md).
 

@@ -70,6 +70,8 @@ const ref = {
 	invoiceId: firstId('/invoices'),
 	rateCost: `/rates/${firstId('/rates', '&type=cost')}`,
 	ratePrice: `/rates/${firstId('/rates', '&type=price')}`,
+	// GET /taxschemas is new in API v1.22.0; the tax schema of a project works on any version.
+	taxschema: api('GET', '/projects?limit=1&sort=%2Bid&fields=id,taxschema').json.data?.[0]?.taxschema,
 };
 
 const results = [];
@@ -147,7 +149,7 @@ const w1cases = [
 		accounting_code: 'E2E-ACC', mailing_city: 'Berlin', visit_city: 'Hamburg', code: 'E2E-C1', mailing_country: 'de', visit_country: 'nl', email_1: 'e2e@example.com',
 		phone_1: '+49 30 111', phone_2: '+49 30 222', mailing_postalcode: '10115', visit_postalcode: '20095', projectnote: 'e2e note',
 		mailing_street: 'Teststr.', visit_street: 'Hafenweg', type: 'company', VAT_code: 'DE123456789', website: 'https://example.com',
-		bank_account: 'DE02120300000000202051', bic: 'BYLADEM1001', commerce_code: 'HRB 1', contact_warning: 'e2e warning', custom: '{}',
+		bank_account: 'DE02120300000000202051', bic: 'BYLADEM1001', commerce_code: 'HRB 1', contact_warning: 'e2e warning', custom: '{}', description: 'e2e description', taxschema: ref.taxschema,
 		discount_crew: 0.01, discount_rental: 0.02, discount_sale: 0.03, discount_subrent: 0.04, discount_total: 0.05, discount_transport: 0.06, distance: 12,
 		email_2: 'e2e2@example.com', ext_name_line: 'e2e ext', fiscal_code: 'FC1', folder: ref.folderContact, gender: 'male', invoice_city: 'München', invoice_country: 'at',
 		invoice_district: 'Mitte', invoice_extra_address_line: 'Hinterhaus', invoice_number: '5', invoice_postalcode: '80331', invoice_state: 'BY', invoice_street: 'Marienplatz',
@@ -160,7 +162,7 @@ const w1cases = [
 		recurrence_enddate: '2027-03-01T00:00:00', recurrence_interval: 1, recurrence_interval_unit: 'once', recurrence_weekdays: '[]', recurrent_group: 0, remark: T, status: 'N' } } },
 	{ name: 'crewAvailability.create[id only]', track: ['crewavailability', true], params: { resource: 'crewAvailability', operation: 'create', crewmember: ref.crew.split('/')[2], start: '2027-04-01T09:00:00', end: '2027-04-01T17:00:00' } },
 	{ name: 'equipment.create.full', track: ['equipment', false], params: { resource: 'equipment', operation: 'create', additionalFields: {
-		code: 'E2E-EQ', critical_stock_level: 1, external_remark: 'e2e ext', factor_group: ref.factorgroup, folder: ref.folderEq, in_planner: true, in_shop: false,
+		code: 'E2E-EQ', critical_stock_level: 1, description: 'e2e description', external_remark: 'e2e ext', factor_group: ref.factorgroup, folder: ref.folderEq, in_planner: true, in_shop: false,
 		internal_remark: 'e2e int', is_combination: false, is_physical: 'Physical equipment', ledger: ref.ledger, list_price: 10, name: `${T} equipment`, price: 5,
 		rental_sales: 'Rental', stock_management: 'Track stock', strict_container_content: 'Unrestricted', taxclass: ref.taxclass, type: 'item', unit: 'Stk',
 		can_edit_content_during_planning: false, country_of_origin: 'de', current: 1.5, custom: '{"custom_1": "n8n-e2e custom"}', defaultgroup: 'e2e group', empty_weight: 1, height: 0.5,
@@ -208,6 +210,8 @@ readBackCreates(w1cases);
 		{ name: 'project.createFromTemplate[id]', date: '2027-04-06', params: { resource: 'project', operation: 'createFromTemplate', template: String(tpl), start_date: '2027-04-06T23:30:00' } },
 		// An expression yields a Luxon DateTime, not a string; 00:30 in Berlin is the previous day in UTC.
 		{ name: 'project.createFromTemplate[expression]', date: '2027-04-07', params: { resource: 'project', operation: 'createFromTemplate', template: String(tpl), start_date: '={{ $today.set({ year: 2027, month: 4, day: 7, hour: 0, minute: 30 }) }}' } },
+		// Account Manager (API v1.22.0) as a path, sent as its ID.
+		{ name: 'project.createFromTemplate[account manager]', date: '2027-04-08', accountManager: ref.crew, params: { resource: 'project', operation: 'createFromTemplate', template: String(tpl), start_date: '2027-04-08T00:00:00', options: { account_manager: ref.crew } } },
 	].filter(() => tpl);
 	if (!tpl) { results.push({ name: 'project.createFromTemplate', ok: null, error: 'no project template in account' }); console.log('SKIP project.createFromTemplate: no project template in account'); }
 	const res = run(cases);
@@ -219,7 +223,9 @@ readBackCreates(w1cases);
 		if (!id) continue;
 		row.id = id;
 		track('projects', id, false, 'node');
-		const start = api('GET', `/projects/${id}?fields=id,planperiod_start`).json.data?.planperiod_start;
+		const created = api('GET', `/projects/${id}?fields=id,planperiod_start,account_manager`).json.data;
+		const start = created?.planperiod_start;
+		if (c.accountManager && created?.account_manager !== c.accountManager) { row.ok = false; row.error = `project ${id} has account manager ${created?.account_manager}, expected ${c.accountManager}`; console.log(`FAIL ${c.name}: ${row.error}`); continue; }
 		const day = start && new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(start));
 		if (day !== c.date) { row.ok = false; row.error = `project ${id} starts ${start}, expected ${c.date}`; console.log(`FAIL ${c.name}: ${row.error}`); }
 	}
@@ -239,7 +245,7 @@ const LR2 = idOf(w1['leaveRequest.create[to reject]']);
 // ── W1b: creates that Rentman only offers under a parent record ───────────────
 const w1bCases = [
 	{ name: 'contactPerson.create.full', track: ['contactpersons', true], params: { resource: 'contactPerson', operation: 'create', contactId: C1, additionalFields: {
-		city: 'Berlin', country: 'de', custom: '{}', email: 'cp@example.com', firstname: 'n8n-e2e', function: 'Tester', middle_name: 'van', mobile: '+49 170 1', number: '1a',
+		city: 'Berlin', country: 'de', custom: '{}', description: 'e2e description', email: 'cp@example.com', firstname: 'n8n-e2e', function: 'Tester', middle_name: 'van', mobile: '+49 170 1', number: '1a',
 		phone: '+49 30 3', postalcode: '10115', state: 'BE', street: 'Teststr.', surname: 'TEST' } } },
 	{ name: 'appointmentCrew.create', track: ['appointmentcrew', true], params: { resource: 'appointmentCrew', operation: 'create', appointmentId: A1, crew: ref.crew } },
 	{ name: 'projectRequestEquipment.create.full', track: ['projectrequestequipment', true], params: { resource: 'projectRequestEquipment', operation: 'create', projectRequestId: PR1, additionalFields: {
@@ -329,7 +335,9 @@ readBackCreates(w1cCases);
 // Update is read back like every update; the planning and financial functions answer with the
 // subproject's path only, so in_planning / in_financial are read back.
 {
-	const otherCrew = api('GET', '/crew?limit=2&sort=%2Bid&fields=id').json.data?.map((c) => `/crew/${c.id}`).find((c) => c !== ref.crew);
+	// Since API v1.22.0 the account manager must be a crew member allowed to edit projects (HTTP 400 otherwise); the
+	// first active crew member is. The clear case in between shows that each update really changes it.
+	const otherCrew = ref.crew;
 	const upd = [
 		// Project ID as the path Rentman answers with, Account Manager as an ID (sent as its path).
 		{ name: 'project.update.full', coll: 'projects', id: P1, params: { resource: 'project', operation: 'update', projectId: `/projects/${P1}`, updateFields: {
@@ -366,6 +374,158 @@ readBackCreates(w1cCases);
 			if (wrong.length) { row.ok = false; row.error = wrong.join('; '); console.log(`FAIL ${c.name}: ${row.error}`); }
 		}
 	}
+}
+
+// ── W1f: API v1.22.0 — project times, functions, rates, crew rates, equipment planning, notes, status ──
+// One case per workflow run, in order: each step uses what the ones before created. Module functions
+// answer with a path (or a rate with its factors); the change is read back from the record.
+{
+	const idFromPath = (p) => (/\/(\d+)$/.exec(p || '') || [])[1];
+	const get = (p, fields) => api('GET', `${p}${fields ? `?fields=${fields}` : ''}`).json.data || {};
+	const same = (a, b) => a === b || (typeof a === 'string' && typeof b === 'string' && /^\d{4}-/.test(a) && new Date(a).getTime() === new Date(withUtcOffset(b, TZ)).getTime());
+	const want = (p, expected) => {
+		const rec = get(p, Object.keys(expected).join(','));
+		const wrong = Object.entries(expected).filter(([k, v]) => (typeof v === 'function' ? !v(rec[k]) : !same(rec[k], v))).map(([k, v]) => `${k}: want ${typeof v === 'function' ? 'check' : v}, got ${JSON.stringify(rec[k])}`);
+		return wrong.length ? `${p}: ${wrong.join('; ')}` : undefined;
+	};
+	const S = {}; // ids created on the way
+	const crewId = ref.inactiveCrew.split('/')[2];
+	const crewDefault = api('GET', `/crew/${crewId}/crewrates?limit=1&sort=%2Bid`).json.data?.[0]?.id;
+	const defaultFunction = firstId('/defaultfunctions', '&type=crew_function');
+	const combo = firstId('/equipment', '&is_combination=1&can_edit_content_during_planning=1');
+	const factors = { factor: [{ from: 0, to: 36000, variable: 0, fixed: 240 }, { from: 36000, to: 0, variable: 30, fixed: 0 }] };
+	const steps = [
+		// project and subproject of their own: Cancel at the end cancels every subproject
+		{ name: 'project.create[v1.22]', params: () => ({ resource: 'project', operation: 'create', name: `${T} project 1.22` }), after: (r) => {
+			S.P = String(r.first.id); track('projects', S.P, false, 'node');
+			S.S = String(api('GET', `/projects/${S.P}/subprojects?limit=1`).json.data?.[0]?.id); track('subprojects', S.S, false, 'node'); } },
+		// rates (global): Rentman keeps every version, they can only be archived
+		{ name: 'rate.create.full', params: () => ({ resource: 'rate', operation: 'create', name: `${T} cost rate`, type: 'cost', ratefactors: factors }), after: (r) => {
+			S.RC = idFromPath(r.first.path); track('rates', S.RC, false, 'node');
+			if (r.first.type !== 'cost' || r.first.subtype !== 'global' || r.first.ratefactors?.length !== 2 || r.first.ratefactors[1].to !== 2147483647) return `unexpected rate ${JSON.stringify(r.first)}`; } },
+		{ name: 'rate.create[price]', params: () => ({ resource: 'rate', operation: 'create', name: `${T} price rate`, type: 'price', ratefactors: { factor: [{ from: 0, to: 0, variable: 50, fixed: 0 }] } }), after: (r) => {
+			S.RP = idFromPath(r.first.path); track('rates', S.RP, false, 'node'); if (r.first.type !== 'price') return `unexpected rate ${JSON.stringify(r.first)}`; } },
+		{ name: 'rate.update.full', params: () => ({ resource: 'rate', operation: 'update', rateId: `/rates/${S.RP}`, updateFields: { name: `${T} price rate v2` }, ratefactors: { factor: [{ from: 0, to: 0, variable: 55, fixed: 5 }] } }), after: (r) => {
+			const old = S.RP; S.RP = idFromPath(r.first.path); track('rates', S.RP, false, 'node');
+			if (S.RP === old || r.first.name !== `${T} price rate v2` || r.first.ratefactors?.[0]?.variable !== 55) return `unexpected rate ${JSON.stringify(r.first)}`;
+			return want(`/rates/${old}`, { active: false }); } },
+		{ name: 'rate.update[name only]', params: () => ({ resource: 'rate', operation: 'update', rateId: S.RP, updateFields: { name: `${T} price rate v3` } }), after: (r) => {
+			const old = S.RP; S.RP = idFromPath(r.first.path); track('rates', S.RP, false, 'node');
+			if (r.first.ratefactors?.[0]?.variable !== 55) return `rate factors not kept: ${JSON.stringify(r.first.ratefactors)}`; if (S.RP === old) return 'no new version'; } },
+		{ name: 'rate.archive', params: () => ({ resource: 'rate', operation: 'archive', rateId: S.RP }), after: () => want(`/rates/${S.RP}`, { archived: true }) },
+		{ name: 'rate.unarchive', params: () => ({ resource: 'rate', operation: 'unarchive', rateId: S.RP }), after: () => want(`/rates/${S.RP}`, { archived: false }) },
+		// crew rates of an inactive crew member
+		{ name: 'crewRate.create', params: () => ({ resource: 'crewRate', operation: 'create', crewId, costRate: S.RC }), after: (r) => {
+			S.CR = String(r.first.id); track('crewrates', S.CR, true, 'node'); return want(`/crewrates/${S.CR}`, { cost_rate: `/rates/${S.RC}`, medewerker: ref.inactiveCrew }); } },
+		{ name: 'crewRate.addCustomRate.full', params: () => ({ resource: 'crewRate', operation: 'addCustomRate', crewId: ref.inactiveCrew, name: `${T} custom rate`, ratefactors: factors, options: { default: true } }), after: (r) => {
+			S.CR2 = idFromPath(r.first.path); track('crewrates', S.CR2, true, 'node');
+			if (r.first.is_default !== true || r.first.cost_rate?.subtype !== 'temp' || r.first.cost_rate?.ratefactors?.length !== 2) return `unexpected crew rate ${JSON.stringify(r.first)}`;
+			track('rates', idFromPath(r.first.cost_rate.path), false, 'node'); } },
+		{ name: 'crewRate.addCustomRate.min', params: () => ({ resource: 'crewRate', operation: 'addCustomRate', crewId, name: `${T} custom rate min`, ratefactors: { factor: [{ from: 0, to: 0, variable: 10, fixed: 0 }] } }), after: (r) => {
+			S.CR3 = idFromPath(r.first.path); track('crewrates', S.CR3, true, 'node'); track('rates', idFromPath(r.first.cost_rate?.path), false, 'node');
+			if (r.first.is_default !== false) return `expected is_default false, got ${JSON.stringify(r.first)}`; } },
+		{ name: 'crewRate.setDefaultRate', params: () => ({ resource: 'crewRate', operation: 'setDefaultRate', crewId, crewrate: `/crewrates/${S.CR}` }), after: (r) => (r.first.path !== ref.inactiveCrew ? `unexpected response ${JSON.stringify(r.first)}` : undefined) },
+		// back to the crew member's original default rate
+		{ name: 'crewRate.setDefaultRate[restore]', params: () => ({ resource: 'crewRate', operation: 'setDefaultRate', crewId, crewrate: String(crewDefault) }) },
+		// project times
+		{ name: 'projectTime.create.full', params: () => ({ resource: 'projectTime', operation: 'create', projectId: S.P, start: d1, end: d2, additionalFields: { name: `${T} time`, internal_documents: true, external_documents: false } }), after: (r) => {
+			S.PT1 = String(r.first.id); track('projecttimes', S.PT1, true, 'node');
+			return want(`/projecttimes/${S.PT1}`, { name: `${T} time`, start: d1, end: d2, internal_documents: true, external_documents: false, subproject: null }); } },
+		{ name: 'projectTime.create[subproject]', params: () => ({ resource: 'projectTime', operation: 'create', projectId: S.P, start: '2027-03-01T10:00:00', end: '2027-03-01T12:00:00', additionalFields: { subproject: S.S } }), after: (r) => {
+			S.PT2 = String(r.first.id); track('projecttimes', S.PT2, true, 'node'); return want(`/projecttimes/${S.PT2}`, { subproject: `/subprojects/${S.S}`, start: '2027-03-01T10:00:00' }); } },
+		// functions from a default function
+		{ name: 'project.addFunctionFromDefault.min', params: () => ({ resource: 'project', operation: 'addFunctionFromDefault', projectId: S.P, subproject: S.S, defaultFunction: String(defaultFunction) }), after: (r) => {
+			S.PF1 = idFromPath(r.first.path); track('projectfunctions', S.PF1, false, 'node'); return want(r.first.path, { default_function: `/defaultfunctions/${defaultFunction}`, subproject: `/subprojects/${S.S}` }); } },
+		{ name: 'project.addFunctionFromDefault.full', params: () => ({ resource: 'project', operation: 'addFunctionFromDefault', projectId: `/projects/${S.P}`, subproject: `/subprojects/${S.S}`, defaultFunction: `/defaultfunctions/${defaultFunction}`,
+			usagePeriodFrom: 'dates', usageperiodStart: d1, usageperiodEnd: d2, planningPeriodFrom: 'projectTime', planningperiodProjectTime: `/projecttimes/${S.PT1}`, options: { quantity: 2 } }), after: (r) => {
+			S.PF2 = idFromPath(r.first.path); track('projectfunctions', S.PF2, false, 'node');
+			return want(r.first.path, { amount: 2, usageperiod_start: d1, usageperiod_end: d2, planperiod_start_schedule: `/projecttimes/${S.PT1}` }); } },
+		{ name: 'projectFunction.update.full', params: () => ({ resource: 'projectFunction', operation: 'update', projectFunctionId: S.PF2, updateFields: {
+			amount: 3, cost_rate: `/rates/${S.RC}`, custom: '{}', name: `${T} function upd`, name_external: `${T} function ext upd`, price_rate: S.RP } }), after: () =>
+			want(`/projectfunctions/${S.PF2}`, { amount: 3, cost_rate: `/rates/${S.RC}`, price_rate: `/rates/${S.RP}`, name: `${T} function upd`, name_external: `${T} function ext upd` }) },
+		{ name: 'projectFunction.changeTimes[project time]', params: () => ({ resource: 'projectFunction', operation: 'changeTimes', projectFunctionId: `/projectfunctions/${S.PF2}`, usagePeriodFrom: 'projectTime', usageperiodProjectTime: S.PT2, options: { crewplanning: 'keep' } }), after: () =>
+			want(`/projectfunctions/${S.PF2}`, { usageperiod_start_schedule: `/projecttimes/${S.PT2}`, planperiod_start_schedule: `/projecttimes/${S.PT2}`, usageperiod_start: '2027-03-01T10:00:00' }) },
+		{ name: 'projectFunction.changeTimes[dates]', params: () => ({ resource: 'projectFunction', operation: 'changeTimes', projectFunctionId: S.PF2, usagePeriodFrom: 'dates', usageperiodStart: '2027-03-02T10:00:00', usageperiodEnd: '2027-03-02T16:00:00',
+			planningPeriodFrom: 'dates', planningperiodStart: '2027-03-02T08:00:00', planningperiodEnd: '2027-03-02T18:00:00', options: { crewplanning: 'update' } }), after: () =>
+			want(`/projectfunctions/${S.PF2}`, { usageperiod_start: '2027-03-02T10:00:00', usageperiod_end: '2027-03-02T16:00:00', planperiod_start: '2027-03-02T08:00:00', planperiod_end: '2027-03-02T18:00:00', usageperiod_start_schedule: null }) },
+		// equipment planning
+		{ name: 'equipment.getAvailability.full', params: () => ({ resource: 'equipment', operation: 'getAvailability', equipmentIds: `${ref.eqA.split('/')[2]}, ${ref.eqB}`, start: d1, end: '2027-03-02T09:00:00', options: { stocklocation: ref.stockLocationId } }), after: (r) => {
+			const want2 = [ref.eqA, ref.eqB];
+			if (r.items !== 2 || !r.all.every((i, n) => i.equipment === want2[n] && i.stock_location === `/stocklocations/${ref.stockLocationId}` && Number.isInteger(i.max_available))) return `unexpected availability ${JSON.stringify(r.all)}`; } },
+		{ name: 'equipment.getAvailability.min', params: () => ({ resource: 'equipment', operation: 'getAvailability', equipmentIds: ref.eqA, start: d1, end: '2027-03-02T09:00:00' }), after: (r) => {
+			if (r.items < 1 || !r.all.every((i) => i.equipment === ref.eqA)) return `unexpected availability ${JSON.stringify(r.all)}`; } },
+		{ name: 'projectEquipmentGroup.create.full', params: () => ({ resource: 'projectEquipmentGroup', operation: 'create', projectId: S.P, subprojectPath: `/subprojects/${S.S}`, additionalFields: { name: `${T} group`, in_price_calculation: false, remark: 'e2e' } }), after: (r) => {
+			S.G = String(r.first.id); track('projectequipmentgroup', S.G, true, 'node'); return want(`/projectequipmentgroup/${S.G}`, { name: `${T} group`, in_price_calculation: false, remark: 'e2e', subproject: `/subprojects/${S.S}` }); } },
+		{ name: 'projectEquipmentGroup.update.full', params: () => ({ resource: 'projectEquipmentGroup', operation: 'update', projectEquipmentGroupId: S.G, subprojectPath: S.S, updateFields: { name: `${T} group upd`, in_price_calculation: true, remark: 'e2e upd' } }), after: () =>
+			want(`/projectequipmentgroup/${S.G}`, { name: `${T} group upd`, in_price_calculation: true, remark: 'e2e upd' }) },
+		{ name: 'projectEquipmentGroup.addEquipment.full', params: () => ({ resource: 'projectEquipmentGroup', operation: 'addEquipment', projectEquipmentGroupId: `/projectequipmentgroup/${S.G}`, equipment: ref.eqA, options: {
+			quantity: 2, name: `${T} line`, unit_price: 5, discount: 0.1, is_option: false, external_remark: 'e2e ext', internal_remark: 'e2e int', ledger: ref.ledger, ledger_debit: ref.ledgerDebit,
+			usageperiod_projecttime: S.PT2, planningperiod_projecttime: `/projecttimes/${S.PT1}` } }), after: (r) => {
+			S.PE = idFromPath(r.first.path);
+			return want(r.first.path, { quantity: 2, name: `${T} line`, unit_price: 5, discount: 0.1, is_option: false, external_remark: 'e2e ext', internal_remark: 'e2e int', ledger: ref.ledger,
+				usageperiod_start: '2027-03-01T10:00:00', planperiod_start: d1, equipment_group: `/projectequipmentgroup/${S.G}` }); } },
+		{ name: 'projectEquipmentGroup.addEquipment[combination]', params: () => ({ resource: 'projectEquipmentGroup', operation: 'addEquipment', projectEquipmentGroupId: S.G, equipment: String(combo) }), after: (r) => { S.PEC = idFromPath(r.first.path); return want(r.first.path, { equipment: `/equipment/${combo}` }); } },
+		{ name: 'projectEquipment.addToCombination.full', params: () => ({ resource: 'projectEquipment', operation: 'addToCombination', projectEquipmentId: S.PEC, equipment: ref.eqB, options: { quantity: 2, name: `${T} content`, external_remark: 'e2e ext', internal_remark: 'e2e int' } }), after: (r) => {
+			S.PECC = idFromPath(r.first.path); return want(r.first.path, { parent: `/projectequipment/${S.PEC}`, equipment: ref.eqB, quantity: 2, factor: 0, name: `${T} content`, external_remark: 'e2e ext', internal_remark: 'e2e int' }); } },
+		{ name: 'projectEquipment.update.full', params: () => ({ resource: 'projectEquipment', operation: 'update', projectEquipmentId: S.PE, updateFields: {
+			quantity: 3, name: `${T} line upd`, unit_price: 7.5, discount: 0.2, factor: 2, is_option: true, external_remark: 'e2e ext upd', internal_remark: 'e2e int upd', ledger: ref.ledger, ledger_debit: ref.ledgerDebit, custom: '{}' } }), after: () =>
+			want(`/projectequipment/${S.PE}`, { quantity: 3, name: `${T} line upd`, unit_price: 7.5, discount: 0.2, factor: 2, is_option: true, external_remark: 'e2e ext upd', internal_remark: 'e2e int upd', ledger: ref.ledger, ledger_debit: ref.ledgerDebit }) },
+		{ name: 'projectEquipment.changeTimes.full', params: () => ({ resource: 'projectEquipment', operation: 'changeTimes', projectEquipmentId: `/projectequipment/${S.PE}`, options: { usageperiod_projecttime: S.PT1, planningperiod_projecttime: S.PT1, update_factors: 'none' } }), after: () =>
+			want(`/projectequipment/${S.PE}`, { usageperiod_start: d1, usageperiod_end: d2, planperiod_start: d1, factor: 2 }) },
+		{ name: 'projectEquipment.changeTimes.min', params: () => ({ resource: 'projectEquipment', operation: 'changeTimes', projectEquipmentId: S.PE }) },
+		{ name: 'project.reserveEquipment.min', params: () => ({ resource: 'project', operation: 'reserveEquipment', projectId: S.P }), after: (r) => (r.first.path !== `/projects/${S.P}` ? `unexpected response ${JSON.stringify(r.first)}` : undefined) },
+		{ name: 'project.reserveEquipment.full', params: () => ({ resource: 'project', operation: 'reserveEquipment', projectId: S.P, options: { include_options: true } }) },
+		// tasks relative to a project time, and what follows a project time
+		{ name: 'task.create[relative to project time]', params: () => ({ resource: 'task', operation: 'createForParent', parentResource: 'projects', parentId: S.P, color: '#00AA00', additionalFields: {
+			name: `${T} task 1.22`, deadline_type: 'relative_to_project_time', deadline_relative_time_period: `/projecttimes/${S.PT2}`, deadline_relative_offset_amount: 1, deadline_relative_offset_unit: 'days',
+			deadline_relative_offset_direction: 'before', deadline_relative_offset_base: 'start_of_period' } }), after: (r) => {
+			S.TK = String(r.first.id); track('tasks', S.TK, true, 'node'); return want(`/tasks/${S.TK}`, { deadline_relative_time_period: `/projecttimes/${S.PT2}`, deadline: '2027-02-28T10:00:00' }); } },
+		{ name: 'projectTime.getConnectedItems', params: () => ({ resource: 'projectTime', operation: 'getConnectedItems', projectTimeId: S.PT2 }), after: (r) => {
+			if (r.first.can_be_deleted !== false || !r.first.tasks?.includes(`/tasks/${S.TK}`)) return `unexpected connected items ${JSON.stringify(r.first)}`; } },
+		// statuses, received notes
+		{ name: 'subproject.setStatus', params: () => ({ resource: 'subproject', operation: 'setStatus', subprojectId: S.S, status: ref.projectstatus }), after: () => want(`/subprojects/${S.S}`, { status: ref.projectstatus.replace('projectstatuses', 'statuses') }) },
+		{ name: 'project.setStatus', params: () => ({ resource: 'project', operation: 'setStatus', projectId: S.P, status: '3' }), after: () => want(`/subprojects/${S.S}`, { status: '/statuses/3' }) },
+		{ name: 'receivedNote.create.full', params: () => ({ resource: 'receivedNote', operation: 'create', additionalFields: { note: `${T} note`, handled: true } }), after: (r) => {
+			S.N = String(r.first.id); track('receivednotes', S.N, false, 'node'); return want(`/receivednotes/${S.N}`, { note: `${T} note`, handled: (v) => !!v, handled_by: (v) => /^\/crew\/\d+$/.test(v || '') }); } },
+		{ name: 'receivedNote.update.full', params: () => ({ resource: 'receivedNote', operation: 'update', receivedNoteId: S.N, updateFields: { note: `${T} note upd`, handled: false } }), after: () =>
+			want(`/receivednotes/${S.N}`, { note: `${T} note upd`, handled: null, handled_by: null }) },
+		// deletes
+		{ name: 'task.delete[v1.22]', params: () => ({ resource: 'task', operation: 'delete', taskId: S.TK }), after: () => gone('tasks', S.TK) },
+		{ name: 'projectEquipment.delete', params: () => ({ resource: 'projectEquipment', operation: 'delete', projectEquipmentId: S.PECC }), after: () => (api('GET', `/projectequipment/${S.PECC}`).status === 404 ? undefined : 'still exists') },
+		{ name: 'projectEquipmentGroup.delete', params: () => ({ resource: 'projectEquipmentGroup', operation: 'delete', projectEquipmentGroupId: S.G }), after: () => gone('projectequipmentgroup', S.G) },
+		{ name: 'projectTime.delete', params: () => ({ resource: 'projectTime', operation: 'delete', projectTimeId: S.PT1 }), after: () => gone('projecttimes', S.PT1) },
+		{ name: 'projectTime.delete[2]', params: () => ({ resource: 'projectTime', operation: 'delete', projectTimeId: S.PT2 }), after: () => gone('projecttimes', S.PT2) },
+		{ name: 'crewRate.delete', params: () => ({ resource: 'crewRate', operation: 'delete', crewRateId: S.CR }), after: () => gone('crewrates', S.CR) },
+		{ name: 'crewRate.delete[custom]', params: () => ({ resource: 'crewRate', operation: 'delete', crewRateId: S.CR2 }), after: () => gone('crewrates', S.CR2) },
+		{ name: 'crewRate.delete[custom min]', params: () => ({ resource: 'crewRate', operation: 'delete', crewRateId: S.CR3 }), after: () => gone('crewrates', S.CR3) },
+		// cancel last: every subproject of the project gets the default cancelled status
+		{ name: 'subproject.cancel.full', params: () => ({ resource: 'subproject', operation: 'cancel', subprojectId: `/subprojects/${S.S}`, options: {
+			cancel_subrents: true, complete_open_tasks: true, notification_text: 'n8n-e2e', notify_crew_members: false, remove_planned_crew: true, withdraw_invitations: true } }), after: () => {
+			S.cancelled = get(`/subprojects/${S.S}`, 'status').status; return S.cancelled === '/statuses/3' ? 'status unchanged' : undefined; } },
+		{ name: 'subproject.create[v1.22]', params: () => ({ resource: 'subproject', operation: 'create', projectId: S.P, additionalFields: { name: `${T} subproject 1.22` } }), after: (r) => { S.S2 = String(r.first.id); track('subprojects', S.S2, false, 'node'); } },
+		{ name: 'project.cancel.min', params: () => ({ resource: 'project', operation: 'cancel', projectId: S.P }), after: () => want(`/subprojects/${S.S2}`, { status: S.cancelled }) },
+	];
+	function gone(kind, id) {
+		const l = ledger.find((x) => x.kind === kind && String(x.id) === String(id));
+		const isGone = api('GET', `/${kind}/${id}`).status === 404;
+		if (l) { l.deleted = isGone; saveLedger(); }
+		return isGone ? undefined : `/${kind}/${id} still exists`;
+	}
+	let stop = false;
+	for (const s of steps) {
+		let params;
+		try { params = s.params(); } catch (e) { params = undefined; }
+		if (stop || !params || Object.values(params).some((v) => v === undefined || v === 'undefined')) {
+			results.push({ name: s.name, ok: null, error: 'prerequisite missing' }); console.log(`SKIP ${s.name}: prerequisite missing`); continue;
+		}
+		const r = run([{ name: s.name, params }])[s.name];
+		if (!r.ok) { if (s.name === 'project.create[v1.22]') stop = true; continue; }
+		let problem;
+		try { problem = s.after?.(r); } catch (e) { problem = `check failed: ${e.message}`; }
+		if (problem) { const row = results.find((x) => x.name === s.name); row.ok = false; row.error = problem; console.log(`FAIL ${s.name}: ${problem}`); }
+	}
+	// global rates can't be deleted: archive what is left
+	for (const l of ledger.filter((x) => x.kind === 'rates' && x.id)) api('POST', `/rates/${l.id}/:archive`, {});
 }
 
 // ── W2: creates that hang off W1 records ─────────────────────────────────────
@@ -423,7 +583,7 @@ const w3cases = [
 	u('appointment.update', 'appointment', 'appointmentId', A1, 'appointments', { start: d3, end: d4, updateFields: { color: '#00AA00', is_plannable: false, is_public: false, location: 'Bonn', name: `${T} appointment upd`, remark: 'e2e upd' } }),
 	u('appointmentCrew.update', 'appointmentCrew', 'appointmentCrewId', AC1, 'appointmentcrew', { updateFields: { crew: ref.crew } }),
 	u('contact.update', 'contact', 'contactId', C1, 'contacts', { updateFields: {
-		accounting_code: 'E2E-ACC2', mailing_city: 'Köln', visit_city: 'Bonn', code: 'E2E-C2', email_1: 'e2e2@example.com', name: `${T} contact upd`,
+		accounting_code: 'E2E-ACC2', description: 'e2e description 2', mailing_city: 'Köln', visit_city: 'Bonn', code: 'E2E-C2', email_1: 'e2e2@example.com', name: `${T} contact upd`,
 		phone_1: '+49 221 1', phone_2: '+49 221 2', projectnote: 'e2e note 2', mailing_street: 'Domplatz', type: 'company', VAT_code: 'DE987654321', website: 'https://example.org',
 		admin_contactperson: CP1 ? `/contactpersons/${CP1}` : undefined, bank_account: 'DE89370400440532013000', bic: 'COBADEFFXXX', commerce_code: 'HRB 2', contact_warning: 'e2e warning 2',
 		visit_country: 'be', custom: '{}', default_person: CP1 ? `/contactpersons/${CP1}` : undefined, discount_crew: 0.11, discount_rental: 0.12, discount_sale: 0.13, discount_subrent: 0.14,
@@ -434,11 +594,11 @@ const w3cases = [
 		purchase_number: 'PO-2', travel_time: 16, vendor_accounting_code: 'V-2', visit_district: 'Beuel', visit_extra_address_line: 'Tor 4', visit_number: '8',
 		visit_postalcode: '53111', visit_state: 'NW', visit_street: 'Rheinweg', visit_unit_number: '4' } }),
 	u('contact.update[type=private]', 'contact', 'contactId', C1, 'contacts', { updateFields: { firstname: 'Erika', surfix: 'de', surname: 'Privat', type: 'private' } }),
-	u('contactPerson.update', 'contactPerson', 'contactPersonId', CP1, 'contactpersons', { updateFields: { city: 'Berlin', country: 'de', email: 'cp@example.com', firstname: 'n8n-e2e upd', function: 'Tester', number: '1a', surname: 'TEST upd', middle_name: 'van', mobile: '+49 170 1', phone: '+49 30 3', postalcode: '10115', state: 'BE', street: 'Teststr.', custom: '{}' } }),
+	u('contactPerson.update', 'contactPerson', 'contactPersonId', CP1, 'contactpersons', { updateFields: { city: 'Berlin', country: 'de', description: 'e2e description upd', email: 'cp@example.com', firstname: 'n8n-e2e upd', function: 'Tester', number: '1a', surname: 'TEST upd', middle_name: 'van', mobile: '+49 170 1', phone: '+49 30 3', postalcode: '10115', state: 'BE', street: 'Teststr.', custom: '{}' } }),
 	u('cost.update', 'cost', 'costId', CO1, 'costs', { subproject: P1sub ? `/subprojects/${P1sub}` : '', updateFields: { custom: '{}', discount: 0.2, is_template: false, ledger: ref.ledger, ledger_debit: ref.ledgerDebit, name: `${T} cost upd`, purchase_price: 4, quantity: 2, remark: 'e2e upd', sale_price: 6, taxclass: ref.taxclass } }),
 	u('crewAvailability.update', 'crewAvailability', 'crewAvailabilityId', CA1, 'crewavailability', { updateFields: { start: d3, end: d4, recurrence_enddate: '2027-03-02T00:00:00', recurrence_interval: 1, recurrence_interval_unit: 'once', recurrence_weekdays: '[]', recurrent_group: 0, remark: `${T} upd`, status: 'B' } }),
 	u('equipment.update', 'equipment', 'equipmentId', E1, 'equipment', { additionalFields: {
-		code: 'E2E-EQ2', critical_stock_level: 2, external_remark: 'e2e ext 2', in_planner: false, in_shop: true, internal_remark: 'e2e int 2', list_price: 11, name: `${T} equipment upd`, price: 6,
+		code: 'E2E-EQ2', critical_stock_level: 2, description: 'e2e description 2', external_remark: 'e2e ext 2', in_planner: false, in_shop: true, internal_remark: 'e2e int 2', list_price: 11, name: `${T} equipment upd`, price: 6,
 		rental_sales: 'Sale', unit: 'Pcs', can_edit_content_during_planning: false, country_of_origin: 'nl', current: 2.5, custom: '{"custom_1": "n8n-e2e custom 2"}', defaultgroup: 'e2e group 2',
 		empty_weight: 2, height: 0.7, in_archive: false, ledger_debit: ref.ledgerDebit, length: 0.8, packed_per: 3, power: 200, shop_description_long: 'e2e long 2', shop_description_short: 'e2e short 2',
 		shop_featured: false, shop_seo_description: 'e2e seo desc 2', shop_seo_keyword: 'e2e2', shop_seo_title: 'e2e seo 2', subrental_costs: 4, surface_article: true, temporary: false, volume: 0.3,

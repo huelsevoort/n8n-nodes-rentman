@@ -4,6 +4,41 @@ All notable changes to the **n8n-nodes-rentman** community node are documented i
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows a CalVer scheme `YY.Major.Minor-RentmanAPIVersion`.
 
+## [26.9.0-1.22.1] – unreleased
+
+Tracks Rentman API **v1.22.1** (covers v1.22.0, which Rentman never published as a spec). The node offers all 367 operations of Rentman's OpenAPI spec 1.22.1, 40 of them new.
+
+### Added
+- **Project Time** resource (`/projecttimes`): Get, Get Many, Get For Parent (project), **Create** (`POST /projects/{ID}/projecttimes`, Start and End required: Rentman answers HTTP 400 without a start and HTTP 500 without an end; Additional Fields Name, Subproject, Internal Documents, External Documents), **Delete** and **Get Connected Items** (`GET /projecttimes/{ID}/:getConnectedItems`: the function groups, functions, tasks and planned equipment that follow the time, and whether it can be deleted).
+- **Received Note** resource (`/receivednotes`): Get, Get Many, Create and Update with Note and Handled. Handled is a switch: Rentman ignores a date sent to it and records the current time and the API user, `null` marks the note as not handled (tested with curl), so true is sent as the current time and false as `null`. The note's files are listed under File → Get For Parent → Received Note.
+- **Tax Schema** (`/taxschemas`) and **Default Function** (`/defaultfunctions`) resources with Get and Get Many.
+- **Project** → **Set Status** (`:setStatus`, every subproject), **Cancel** (`:cancel`, with the options Remove Planned Crew, Withdraw Invitations, Notify Crew Members, Notification Text, Cancel Subrents, Complete Open Tasks), **Reserve Equipment** (`:reserveEquipment`, option Include Options; adding or changing equipment through the API does not reserve it) and **Add Function From Default** (`:addFunctionFromDefault`: Subproject, Default Function, Usage Period From Default / Start and End / Project Time, Plan Period From Same as Usage Period / Start and End / Project Time, options Project Function Group and Quantity).
+- **Project → Create From Template → Options → Account Manager** (ID or path of a crew member whose role may edit projects).
+- **Subproject** → **Set Status** and **Cancel** (same options as on Project).
+- **Project Function** → **Update** (`PUT /projectfunctions/{ID}`: Amount, Cost Rate, Price Rate, Name, External Name, Custom Fields) and **Change Times** (`:changeTimes`: usage period as start and end or project time, plan period the same as usage, as start and end or as project time; option Crew Planning Update / Keep / Remove).
+- **Project Equipment** → **Update** (`PUT /projectequipment/{ID}`: Quantity, Name, Unit Price, Discount, Factor, Is Option, External Remark, Internal Remark, Ledger, Debit Ledger, Custom Fields), **Delete**, **Add To Combination** (`:addToCombination`) and **Change Times** (`:changeTimes`, usage and plan period as project time, option Update Factors). Quantity and Factor are sent as strings, as Rentman requires (an integer is answered with HTTP 400, tested with curl).
+- **Project Equipment Group** → **Create** (`POST /projects/{ID}/projectequipmentgroup`), **Update** (Subproject required: Rentman rejects an update without it, tested with curl), **Delete** (deletes the group's equipment lines too) and **Add Equipment** (`:addEquipment`, with quantity, name, price, discount, option, ledgers, remarks and usage/plan period as project time).
+- **Rate** → **Create** (`/rates/:create`), **Update** (`:update`), **Archive** and **Unarchive**. Rate Factors are rows of From and To (seconds of work, To 0 = no end), Variable (per hour) and Fixed. Update saves a new version of the rate with a new ID, which Rentman returns; the old version becomes inactive and can no longer be updated or archived. Rentman cannot delete rates.
+- **Crew Rate** → **Create** (`POST /crew/{ID}/crewrates`, a global cost rate that is active and not archived), **Delete**, **Add Custom Rate** (`:addCustomRate`, a cost rate for this crew member only, option Make Default) and **Set Default Rate** (`:setDefaultRate`).
+- **Equipment → Get Availability** (`POST /equipment/:getAvailability`): up to 25 equipment IDs or paths, Start, End and the option Stock Location; one item per equipment and stock location.
+- New fields: **Description** on Contact, Contact Person and Equipment (create and update), **Tax Schema** on Contact, **Deadline Relative Project Time** on Task (with Deadline Type Relative to Project Time).
+- All link fields of the new module functions take an ID or a path and are sent the way Rentman takes them (an ID for module functions, a path for Create/Update bodies); anything else stops before the request, as for the Set operations of 26.7.0.
+
+### Not offered
+- **Received Note → Classified**: like Task → Public, Rentman's schema requires a string whose value is one of the integers 0 or 1, which nothing satisfies (`1` and `"1"` both answered with HTTP 400, tested with curl).
+
+### Changed
+- Rentman API v1.22.0 changed these on Rentman's side, with no change in the node: projects and subprojects return `planperiod` and `usageperiod`; projects, contacts and purchase orders `taxschema`; project functions and function groups the project time they follow (`*_schedule`), project functions also `default_function` and `timeframe`; rates `active` (false once a newer version replaced it); equipment `stock_calculation_method`; contacts, contact persons, equipment, project templates and stock locations `description`; many field descriptions now name the account's units (see Workspace → Get Info). The account manager of a project must now be a crew member whose role may edit projects (HTTP 400 otherwise, reproduced with curl on Project → Update with an inactive crew member that 26.8.0's live run used successfully).
+
+### Upgrading from 26.8.0
+- Workflows saved with 26.8.0 keep working: every parameter set of every 26.8.0 operation passes n8n's parameter validator on this version and keeps every value it sets. No new value is sent by default and nothing was removed.
+
+### Internal
+- Test harness: the mock check knows period objects, rate factor rows, ID lists and the Handled switch, and the "min" variant keeps the default of a selector such as Usage Period From; the live reads run Project Time → Get Connected Items; the live writes cover every new operation with read-back (section W1f) and the new fields.
+
+### Testing
+- TESTING_PLACEHOLDER
+
 ## [26.8.0-1.21.0] – 2026-11-13
 
 Tracks Rentman API **v1.21.0** (covers v1.20.0 and v1.21.0). The node offers all 327 operations of Rentman's OpenAPI spec 1.21.0.

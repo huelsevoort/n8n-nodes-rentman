@@ -21,6 +21,8 @@ const visible = (p, vals) => {
 function dummy(p) {
 	switch (p.type) {
 		case 'string':
+			// Lists of IDs (Equipment → Get Availability): an ID and a path.
+			if (/IDs$/.test(p.displayName)) return '101, /equipment/102';
 			if (/ID$/.test(p.displayName) || /Id$/.test(p.name)) return '101';
 			if (/\(Path\)/.test(p.displayName) || (p.placeholder || '').startsWith('/'))
 				return (p.placeholder && p.placeholder.startsWith('/')) ? p.placeholder : '/contacts/1';
@@ -51,6 +53,11 @@ function sinks(p) {
 	if (req.url) out.push({ in: 'url', expr: req.url });
 	if (r.send && r.send.property) out.push({ in: r.send.type === 'query' ? 'qs' : 'body', key: r.send.property, dynamic: true });
 	return out;
+}
+
+// A fixed collection with its own body routing (Rate Factors) is sent as one key built from its rows.
+function fixedSinks(p, value) {
+	return sinks(p).filter((s) => s.in === 'body').map((s) => ({ ...s, field: p.name, value, fixed: true }));
 }
 
 function fillCollection(p, expect, prefix) {
@@ -99,10 +106,15 @@ for (const r of resources) {
 					if (['resource', 'operation'].includes(p.name)) continue;
 					if (!visible(p, vals)) continue;
 					if (p.name === 'returnAll') { vals.returnAll = false; continue; }
+					// Selectors such as Usage Period From keep their default in "min"; fields shown for that default follow.
+					if (variant === 'min' && p.type === 'options' && !p.required && d.properties.some((q) => q.displayOptions?.show?.[p.name])) { vals[p.name] = p.default; continue; }
 					if (p.required) {
 						const val = p.type === 'collection' ? fillCollection(p, expect, '') : dummy(p);
 						vals[p.name] = val;
 						for (const s of sinks(p)) expect.push({ ...s, field: p.name, value: val });
+					} else if (variant === 'min' && p.type === 'fixedCollection' && requiredBody[`${r.value}.${op.value}`]?.some(([k]) => sinks(p).some((s) => s.key === k))) {
+						vals[p.name] = fillFixed(p, expect, '');
+						expect.push(...fixedSinks(p, vals[p.name]));
 					} else if (variant === 'min' && p.type === 'collection' && requiredBody[`${r.value}.${op.value}`]) {
 						const keys = requiredBody[`${r.value}.${op.value}`].map(([k]) => k);
 						const only = { ...p, options: p.options.filter((o) => sinks(o).some((s) => keys.includes(s.key))) };
@@ -118,6 +130,7 @@ for (const r of resources) {
 						vals[p.name] = val;
 						if (!['collection', 'fixedCollection'].includes(p.type))
 							for (const s of sinks(p)) expect.push({ ...s, field: p.name, value: val });
+						if (p.type === 'fixedCollection') expect.push(...fixedSinks(p, val));
 					}
 				}
 				const method = (op.routing?.request?.method) || 'GET';

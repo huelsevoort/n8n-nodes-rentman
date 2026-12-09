@@ -219,3 +219,60 @@ test('subproject update and planning operations stop on an ID that is not an ID 
 	}
 	assert.equal((await hook.call(ctx('subproject', 'putInPlanning'), { url: '/subprojects/42/:putInPlanning', body: {} })).body, '{}');
 });
+
+// ─── API v1.22.0 ─────────────────────────────────────────────────────────────
+const runExpr = (expr, value) => new Function('$value', `return ${expr.slice(4, -3)}`)(value);
+
+test('periods of the v1.22.0 module functions are sent as {start, end} or {projecttime}', async () => {
+	const { hook } = writeHook();
+	const opts = await hook.call(ctx('projectFunction', 'changeTimes'), {
+		body: { usageperiod_start: '2027-03-01T09:00:00', usageperiod_end: '2027-03-01T17:00:00', planningperiod_projecttime: 7, crewplanning: 'keep' },
+	});
+	assert.deepEqual(opts.body, {
+		crewplanning: 'keep',
+		usageperiod: { start: '2027-03-01T09:00:00+01:00', end: '2027-03-01T17:00:00+01:00' },
+		planningperiod: { projecttime: 7 },
+	});
+	await assert.rejects(hook.call(ctx('projectFunction', 'changeTimes'), { body: { usageperiod_start: '2027-03-01T09:00:00' } }), /Usage Period needs both a start and an end/);
+	await assert.rejects(hook.call(ctx('projectEquipment', 'changeTimes'), { body: { usageperiod_projecttime: NaN } }), /Usage Period → Project Time must be an ID or a path/);
+	// Other operations keep keys of the same name (Project Function → Create sends usageperiod_start as is).
+	const create = await hook.call(ctx('projectFunction', 'create'), { body: { usageperiod_start: '2027-03-01T09:00:00' } });
+	assert.deepEqual(create.body, { usageperiod_start: '2027-03-01T09:00:00+01:00' });
+});
+
+test('rate factors become {from, to, variable, fixed} rows, To 0 meaning no end', () => {
+	const { RATE_FACTORS } = require('../../dist/nodes/Rentman/descriptions/shared.js');
+	assert.deepEqual(runExpr(RATE_FACTORS, { factor: [{ from: 0, to: 36000, variable: 0, fixed: 240 }, { from: 36000, to: 0, variable: 30, fixed: 0 }] }), [
+		{ from: 0, to: 36000, variable: 0, fixed: 240 },
+		{ from: 36000, to: null, variable: 30, fixed: 0 },
+	]);
+	assert.equal(runExpr(RATE_FACTORS, {}), undefined);
+});
+
+test('rate create and custom crew rate stop without rate factors', async () => {
+	const { hook } = writeHook();
+	await assert.rejects(hook.call(ctx('rate', 'create'), { body: { name: 'x', type: 'cost' } }), /Rentman requires Rate Factors/);
+	await assert.rejects(hook.call(ctx('crewRate', 'addCustomRate'), { body: { name: 'x' } }), /Rentman requires Rate Factors/);
+});
+
+test('equipment availability takes 1 to 25 equipment IDs or paths', async () => {
+	const { toIdList } = require('../../dist/nodes/Rentman/descriptions/shared.js');
+	const expr = toIdList('equipment');
+	assert.deepEqual(runExpr(expr, '12, /equipment/13,'), [12, 13]);
+	assert.ok(Number.isNaN(runExpr(expr, '12, /contacts/13')[1]));
+	const { hook } = writeHook();
+	const body = (equipment) => ({ body: { equipment, start: '2027-03-01T09:00:00', end: '2027-03-02T09:00:00' } });
+	await assert.doesNotReject(hook.call(ctx('equipment', 'getAvailability'), body([12, 13])));
+	for (const bad of [[], [12, NaN], Array.from({ length: 26 }, (_, i) => i + 1)]) {
+		await assert.rejects(hook.call(ctx('equipment', 'getAvailability'), body(bad)), /Equipment IDs must be 1 to 25 IDs or paths/);
+	}
+});
+
+test('status of Set Status takes a status or project status ID or path', async () => {
+	const { toId } = require('../../dist/nodes/Rentman/descriptions/shared.js');
+	const status = toId('(?:statuses|projectstatuses)');
+	assert.equal(runExpr(status, '/statuses/3'), 3);
+	assert.equal(runExpr(status, '/projectstatuses/3'), 3);
+	assert.ok(Number.isNaN(runExpr(status, '/projects/3')));
+	await assert.rejects(writeHook().hook.call(ctx('project', 'setStatus'), { body: { status: NaN } }), /Status must be an ID or a path/);
+});

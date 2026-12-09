@@ -7,7 +7,7 @@ const { authHeader } = require('./live-lib');
 
 const file = path.join(process.argv[2], 'created.json');
 const ledger = JSON.parse(fs.readFileSync(file, 'utf8'));
-const order = ['subtasks', 'taskassignments', 'tasks', 'taskstatuses', 'accessories', 'alternatives', 'equipmentsetscontent', 'serialnumbers', 'suppliers', 'stockmovements', 'costs', 'appointmentcrew', 'appointments', 'contactpersons', 'projectrequestequipment', 'projectrequests', 'crewavailability', 'timeregistration', 'vehicles', 'contacts'];
+const order = ['subtasks', 'taskassignments', 'tasks', 'projectequipment', 'projectequipmentgroup', 'projecttimes', 'crewrates', 'taskstatuses', 'accessories', 'alternatives', 'equipmentsetscontent', 'serialnumbers', 'suppliers', 'stockmovements', 'costs', 'appointmentcrew', 'appointments', 'contactpersons', 'projectrequestequipment', 'projectrequests', 'crewavailability', 'timeregistration', 'vehicles', 'contacts'];
 const status = (method, p) => {
 	const args = ['-sS', '-o', '/dev/null', '-w', '%{http_code}', '-X', method, `https://api.rentman.net${p}`];
 	if (process.env.RENTMAN_API_TOKEN) args.push('-H', '@-'); // header via stdin, not visible in the process list

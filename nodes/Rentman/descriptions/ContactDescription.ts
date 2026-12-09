@@ -268,6 +268,15 @@ const contactBodyFields: INodeProperties['options'] = [
 		routing: { request: { body: { default_person: '={{ $value }}' } } },
 	},
 	{
+		displayName: 'Description',
+		name: 'description',
+		type: 'string',
+		typeOptions: { rows: 3 },
+		default: '',
+		description: 'Context about this record for colleagues and AI agents (API v1.22.0)',
+		routing: { request: { body: { description: '={{ $value }}' } } },
+	},
+	{
 		displayName: 'Discount Crew',
 		name: 'discount_crew',
 		type: 'number',
@@ -652,6 +661,15 @@ const contactBodyFields: INodeProperties['options'] = [
 		default: '',
 		description: 'Only for private contacts. Rentman clears it when Type is Company.',
 		routing: { request: { body: { surfix: '={{ $value }}' } } },
+	},
+	{
+		displayName: 'Tax Schema (Path)',
+		name: 'taxschema',
+		type: 'string',
+		default: '',
+		placeholder: '/taxschemas/1',
+		description: 'Tax schema of the contact (API v1.22.0). Tax schemas are listed under Tax Schema → Get Many.',
+		routing: { request: { body: { taxschema: '={{ $value }}' } } },
 	},
 	{
 		displayName: 'Travel Time (Minutes)',
