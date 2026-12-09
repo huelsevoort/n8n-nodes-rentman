@@ -472,7 +472,8 @@ readBackCreates(w1cCases);
 			want(`/projectequipment/${S.PE}`, { quantity: 3, name: `${T} line upd`, unit_price: 7.5, discount: 0.2, factor: 2, is_option: true, external_remark: 'e2e ext upd', internal_remark: 'e2e int upd', ledger: ref.ledger, ledger_debit: ref.ledgerDebit }) },
 		{ name: 'projectEquipment.changeTimes.full', params: () => ({ resource: 'projectEquipment', operation: 'changeTimes', projectEquipmentId: `/projectequipment/${S.PE}`, options: { usageperiod_projecttime: S.PT1, planningperiod_projecttime: S.PT1, update_factors: 'none' } }), after: () =>
 			want(`/projectequipment/${S.PE}`, { usageperiod_start: d1, usageperiod_end: d2, planperiod_start: d1, factor: 2 }) },
-		{ name: 'projectEquipment.changeTimes.min', params: () => ({ resource: 'projectEquipment', operation: 'changeTimes', projectEquipmentId: S.PE }) },
+		{ name: 'projectEquipment.changeTimes[usage only]', params: () => ({ resource: 'projectEquipment', operation: 'changeTimes', projectEquipmentId: S.PE, options: { usageperiod_projecttime: S.PT2 } }), after: () =>
+			want(`/projectequipment/${S.PE}`, { usageperiod_start: '2027-03-01T10:00:00', planperiod_start: d1 }) },
 		{ name: 'project.reserveEquipment.min', params: () => ({ resource: 'project', operation: 'reserveEquipment', projectId: S.P }), after: (r) => (r.first.path !== `/projects/${S.P}` ? `unexpected response ${JSON.stringify(r.first)}` : undefined) },
 		{ name: 'project.reserveEquipment.full', params: () => ({ resource: 'project', operation: 'reserveEquipment', projectId: S.P, options: { include_options: true } }) },
 		// tasks relative to a project time, and what follows a project time

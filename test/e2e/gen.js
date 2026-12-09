@@ -10,7 +10,11 @@ const d = new Rentman().description;
 // Collection fields the node itself requires before sending (see REQUIRED_BODY_FIELDS in shared.ts);
 // the "min" variant fills them too. Older builds have none.
 let requiredBody = {};
-try { requiredBody = require(path.join(repo, 'dist/nodes/Rentman/descriptions/shared.js')).REQUIRED_BODY_FIELDS || {}; } catch {}
+try {
+	const shared = require(path.join(repo, 'dist/nodes/Rentman/descriptions/shared.js'));
+	// ONE_OF_BODY_FIELDS: at least one of several keys; "min" fills the first.
+	requiredBody = { ...(shared.REQUIRED_BODY_FIELDS || {}), ...Object.fromEntries(Object.entries(shared.ONE_OF_BODY_FIELDS || {}).map(([op, [keys, label]]) => [op, [[keys[0], label]]])) };
+} catch {}
 
 const visible = (p, vals) => {
 	const show = p.displayOptions?.show;

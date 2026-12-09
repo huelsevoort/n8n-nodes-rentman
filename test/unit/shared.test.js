@@ -276,3 +276,10 @@ test('status of Set Status takes a status or project status ID or path', async (
 	assert.ok(Number.isNaN(runExpr(status, '/projects/3')));
 	await assert.rejects(writeHook().hook.call(ctx('project', 'setStatus'), { body: { status: NaN } }), /Status must be an ID or a path/);
 });
+
+test('project equipment change times stops without any period', async () => {
+	const { hook } = writeHook();
+	await assert.rejects(hook.call(ctx('projectEquipment', 'changeTimes'), { body: { update_factors: 'auto' } }), /Rentman requires Options → Usage Period Project Time or Plan Period Project Time/);
+	const opts = await hook.call(ctx('projectEquipment', 'changeTimes'), { body: { planningperiod_projecttime: 7 } });
+	assert.deepEqual(opts.body, { planningperiod: { projecttime: 7 } });
+});

@@ -225,6 +225,15 @@ export const REQUIRED_BODY_FIELDS: Record<string, Array<[key: string, label: str
 	'rate.create': [['ratefactors', 'Rate Factors']],
 };
 
+/**
+ * Operations that need at least one of several optional body keys, keyed by resource.operation:
+ * [keys, label]. Project Equipment → Change Times without any period is answered with HTTP 400
+ * "Give a usage period, a planning period or both" (API v1.22.0, tested with curl).
+ */
+export const ONE_OF_BODY_FIELDS: Record<string, [keys: string[], label: string]> = {
+	'projectEquipment.changeTimes': [['usageperiod_projecttime', 'planningperiod_projecttime'], 'Options → Usage Period Project Time or Plan Period Project Time'],
+};
+
 /** Body keys of module functions that take a toId() link, keyed by resource.operation:
  * [key, label, example path, where to look the IDs up]. Optional keys are only checked when set. */
 const ID_FIELDS: Record<string, Array<[key: string, label: string, example: string, lookup: string]>> = {
@@ -317,6 +326,12 @@ async function prepareWriteBody(
 				description: `Set ${label}; Rentman rejects the request without it.`,
 			});
 		}
+	}
+	const oneOf = ONE_OF_BODY_FIELDS[operation];
+	if (oneOf && oneOf[0].every((key) => body?.[key] === undefined || body[key] === '')) {
+		throw new NodeOperationError(this.getNode(), `Rentman requires ${oneOf[1]}`, {
+			description: `Set ${oneOf[1]} (or both); Rentman rejects the request without either.`,
+		});
 	}
 	for (const [key, label, example, lookup] of ID_FIELDS[operation] ?? []) {
 		if (body?.[key] === undefined) continue;
