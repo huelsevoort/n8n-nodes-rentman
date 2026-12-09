@@ -467,7 +467,7 @@ readBackCreates(w1cCases);
 		{ name: 'projectEquipmentGroup.addEquipment[combination]', params: () => ({ resource: 'projectEquipmentGroup', operation: 'addEquipment', projectEquipmentGroupId: S.G, equipment: String(combo) }), after: (r) => { S.PEC = idFromPath(r.first.path); return want(r.first.path, { equipment: `/equipment/${combo}` }); } },
 		{ name: 'projectEquipment.addToCombination.full', params: () => ({ resource: 'projectEquipment', operation: 'addToCombination', projectEquipmentId: S.PEC, equipment: ref.eqB, options: { quantity: 2, name: `${T} content`, external_remark: 'e2e ext', internal_remark: 'e2e int' } }), after: (r) => {
 			S.PECC = idFromPath(r.first.path); return want(r.first.path, { parent: `/projectequipment/${S.PEC}`, equipment: ref.eqB, quantity: 2, factor: 0, name: `${T} content`, external_remark: 'e2e ext', internal_remark: 'e2e int' }); } },
-		{ name: 'projectEquipment.update.full', params: () => ({ resource: 'projectEquipment', operation: 'update', projectEquipmentId: S.PE, updateFields: {
+		{ name: 'projectEquipment.update.full', params: () => ({ resource: 'projectEquipment', operation: 'update', projectEquipmentId: `/projectequipment/${S.PE}`, updateFields: {
 			quantity: 3, name: `${T} line upd`, unit_price: 7.5, discount: 0.2, factor: 2, is_option: true, external_remark: 'e2e ext upd', internal_remark: 'e2e int upd', ledger: ref.ledger, ledger_debit: ref.ledgerDebit, custom: '{}' } }), after: () =>
 			want(`/projectequipment/${S.PE}`, { quantity: 3, name: `${T} line upd`, unit_price: 7.5, discount: 0.2, factor: 2, is_option: true, external_remark: 'e2e ext upd', internal_remark: 'e2e int upd', ledger: ref.ledger, ledger_debit: ref.ledgerDebit }) },
 		{ name: 'projectEquipment.changeTimes.full', params: () => ({ resource: 'projectEquipment', operation: 'changeTimes', projectEquipmentId: `/projectequipment/${S.PE}`, options: { usageperiod_projecttime: S.PT1, planningperiod_projecttime: S.PT1, update_factors: 'none' } }), after: () =>
@@ -495,7 +495,7 @@ readBackCreates(w1cCases);
 		{ name: 'projectEquipment.delete', params: () => ({ resource: 'projectEquipment', operation: 'delete', projectEquipmentId: S.PECC }), after: () => (api('GET', `/projectequipment/${S.PECC}`).status === 404 ? undefined : 'still exists') },
 		{ name: 'projectEquipmentGroup.delete', params: () => ({ resource: 'projectEquipmentGroup', operation: 'delete', projectEquipmentGroupId: S.G }), after: () => gone('projectequipmentgroup', S.G) },
 		{ name: 'projectTime.delete', params: () => ({ resource: 'projectTime', operation: 'delete', projectTimeId: S.PT1 }), after: () => gone('projecttimes', S.PT1) },
-		{ name: 'projectTime.delete[2]', params: () => ({ resource: 'projectTime', operation: 'delete', projectTimeId: S.PT2 }), after: () => gone('projecttimes', S.PT2) },
+		{ name: 'projectTime.delete[2]', params: () => ({ resource: 'projectTime', operation: 'delete', projectTimeId: `/projecttimes/${S.PT2}` }), after: () => gone('projecttimes', S.PT2) },
 		{ name: 'crewRate.delete', params: () => ({ resource: 'crewRate', operation: 'delete', crewRateId: S.CR }), after: () => gone('crewrates', S.CR) },
 		{ name: 'crewRate.delete[custom]', params: () => ({ resource: 'crewRate', operation: 'delete', crewRateId: S.CR2 }), after: () => gone('crewrates', S.CR2) },
 		{ name: 'crewRate.delete[custom min]', params: () => ({ resource: 'crewRate', operation: 'delete', crewRateId: S.CR3 }), after: () => gone('crewrates', S.CR3) },
