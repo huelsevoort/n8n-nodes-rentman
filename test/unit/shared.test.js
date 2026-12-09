@@ -283,3 +283,48 @@ test('project equipment change times stops without any period', async () => {
 	const opts = await hook.call(ctx('projectEquipment', 'changeTimes'), { body: { planningperiod_projecttime: 7 } });
 	assert.deepEqual(opts.body, { planningperiod: { projecttime: 7 } });
 });
+
+test('rate factors: "no end" as 0, "0" or 2147483647, and invalid rows stop before the request', async () => {
+	const { RATE_FACTORS } = require('../../dist/nodes/Rentman/descriptions/shared.js');
+	for (const end of [0, '0', '', 2147483647]) assert.equal(runExpr(RATE_FACTORS, { factor: [{ from: 0, to: end, variable: 1, fixed: 0 }] })[0].to, null, String(end));
+	const { hook } = writeHook();
+	const row = (r) => ({ body: { name: 'x', type: 'cost', ratefactors: [{ from: 0, to: null, variable: 1, fixed: 0, ...r }] } });
+	await assert.doesNotReject(hook.call(ctx('rate', 'create'), row({})));
+	await assert.rejects(hook.call(ctx('rate', 'create'), row({ from: 1.5 })), /row 1: From must be a whole number/);
+	await assert.rejects(hook.call(ctx('rate', 'create'), row({ from: 100, to: 50 })), /row 1: To must be/);
+	await assert.rejects(hook.call(ctx('rate', 'create'), row({ to: 36000001 })), /row 1: To must be/);
+	await assert.rejects(hook.call(ctx('rate', 'update'), row({ variable: NaN })), /row 1: Variable must be a number/);
+});
+
+test('project function change times stops without a usage period', async () => {
+	const { hook } = writeHook();
+	await assert.rejects(hook.call(ctx('projectFunction', 'changeTimes'), { body: { crewplanning: 'keep' } }), /Rentman requires a Usage Period/);
+	const opts = await hook.call(ctx('projectFunction', 'changeTimes'), { body: { usageperiod_projecttime: 7 } });
+	assert.deepEqual(opts.body, { usageperiod: { projecttime: 7 } });
+});
+
+test('delete and get stop an invalid record ID; new Update/Delete take an ID or a path', async () => {
+	const props = [{ name: 'operation', type: 'options', options: [
+		{ value: 'delete', routing: { request: { method: 'DELETE' } } },
+		{ value: 'get', routing: { request: { method: 'GET' } } },
+	] }];
+	withWriteHooks(props);
+	for (const option of props[0].options) {
+		const hook = option.routing.send.preSend.at(-1);
+		await assert.rejects(hook.call(ctx('projectTime', option.value), { url: '/projecttimes/invalid-id' }), /must be a number or a path/);
+		await assert.doesNotReject(hook.call(ctx('projectTime', option.value), { url: '/projecttimes/42' }));
+	}
+	const { projectEquipmentFields } = require('../../dist/nodes/Rentman/descriptions/LookupDescription.js');
+	const ids = projectEquipmentFields.filter((f) => f.name === 'projectEquipmentId' && f.routing?.request?.url);
+	const update = ids.find((f) => f.displayOptions.show.operation.includes('update'));
+	assert.match(update.routing.request.url, /invalid-id/);
+	assert.ok(update.displayOptions.show.operation.includes('delete'));
+	assert.ok(!ids.find((f) => f.displayOptions.show.operation.includes('get')).routing.request.url.includes('invalid-id'));
+});
+
+test('add function from default refuses a usage period together with a function group', async () => {
+	const { hook } = writeHook();
+	const base = { subproject: 5, defaultfunction: 2, projectfunctiongroup: 4 };
+	await assert.rejects(hook.call(ctx('project', 'addFunctionFromDefault'), { body: { ...base, usageperiod_projecttime: 7 } }), /not allowed together with a Project Function Group/);
+	await assert.doesNotReject(hook.call(ctx('project', 'addFunctionFromDefault'), { body: base }));
+});

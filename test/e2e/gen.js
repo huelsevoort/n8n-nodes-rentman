@@ -64,9 +64,10 @@ function fixedSinks(p, value) {
 	return sinks(p).filter((s) => s.in === 'body').map((s) => ({ ...s, field: p.name, value, fixed: true }));
 }
 
-function fillCollection(p, expect, prefix) {
+function fillCollection(p, expect, prefix, skip = []) {
 	const v = {};
 	for (const o of p.options || []) {
+		if (skip.includes(o.name)) continue;
 		const val = dummy(o);
 		if (val === undefined) continue;
 		v[o.name] = val;
@@ -82,6 +83,9 @@ function fillFixed(p, expect, prefix) {
 		for (const f of grp.values) {
 			let val = dummy(f);
 			if (p.name === 'customQueryParams') val = f.name === 'key' ? 'custom_3' : 'cq_value';
+			// Rate Factors: one valid step (whole seconds, To after From), as the node checks before the request.
+			if (p.name === 'ratefactors' && f.name === 'from') val = 0;
+			if (p.name === 'ratefactors' && f.name === 'to') val = 36000;
 			if (val === undefined) continue;
 			row[f.name] = val;
 		}
@@ -125,7 +129,9 @@ for (const r of resources) {
 						if (only.options.length) vals[p.name] = fillCollection(only, expect, '');
 					} else if (variant === 'full') {
 						let val;
-						if (p.type === 'collection') val = fillCollection(p, expect, '');
+						// Add Function From Default refuses a usage period together with a function group (checked by the node).
+						const skip = r.value === 'project' && op.value === 'addFunctionFromDefault' && vals.usagePeriodFrom !== 'none' ? ['projectfunctiongroup'] : [];
+						if (p.type === 'collection') val = fillCollection(p, expect, '', skip);
 						else if (p.type === 'fixedCollection') val = fillFixed(p, expect, '');
 						else if (p.name === 'limit') val = 2;
 						else if (p.name === 'offset') val = 1;

@@ -199,7 +199,7 @@ const PERIODS: Array<[key: string, label: string]> = [
  * left out, so Rate → Update keeps the current factors.
  */
 export const RATE_FACTORS =
-	'={{ (rows => rows.length ? rows.map(f => ({ from: Number(f.from ?? 0), to: f.to ? Number(f.to) : null, variable: Number(f.variable ?? 0), fixed: Number(f.fixed ?? 0) })) : undefined)(Array.isArray($value?.factor) ? $value.factor : []) }}';
+	'={{ (rows => rows.length ? rows.map(f => ({ from: Number(f.from ?? 0), to: (n => n === 0 || n === 2147483647 ? null : n)(Number(f.to ?? 0)), variable: Number(f.variable ?? 0), fixed: Number(f.fixed ?? 0) })) : undefined)(Array.isArray($value?.factor) ? $value.factor : []) }}';
 
 /**
  * Body expression for a list of record IDs (Equipment → Get Availability): "12, 13" or "/equipment/12,
@@ -232,6 +232,7 @@ export const REQUIRED_BODY_FIELDS: Record<string, Array<[key: string, label: str
  */
 export const ONE_OF_BODY_FIELDS: Record<string, [keys: string[], label: string]> = {
 	'projectEquipment.changeTimes': [['usageperiod_projecttime', 'planningperiod_projecttime'], 'Options → Usage Period Project Time or Plan Period Project Time'],
+	'projectFunction.changeTimes': [['usageperiod_start', 'usageperiod_projecttime'], 'a Usage Period (Start and End, or a Project Time)'],
 };
 
 /** Body keys of module functions that take a toId() link, keyed by resource.operation:
@@ -308,17 +309,52 @@ function collectPeriods(this: IExecuteSingleFunctions, body: Record<string, unkn
 	}
 }
 
+function stopInvalidId(this: IExecuteSingleFunctions, requestOptions: IHttpRequestOptions): void {
+	if (requestOptions.url?.split('/').includes(INVALID_ID)) {
+		throw new NodeOperationError(this.getNode(), 'The record ID must be a number or a path of its own collection, e.g. /projects/42', {
+			description: 'Only a number, or a path of the record\'s own collection, is accepted: Rentman would read a value such as 229x as record 229 and change that one.',
+		});
+	}
+}
+
+/**
+ * Rate Factors (Rate → Create / Update, Crew Rate → Add Custom Rate): From and To are whole seconds of work up to
+ * 36000000, To after From (or no end), Variable and Fixed numbers. Stops what Rentman would answer with HTTP 400.
+ */
+function checkRateFactors(this: IExecuteSingleFunctions, factors: unknown): void {
+	if (!Array.isArray(factors)) return;
+	factors.forEach((row: { from: number; to: number | null; variable: number; fixed: number }, index) => {
+		const fail = (problem: string) => {
+			throw new NodeOperationError(this.getNode(), `Rate Factors, row ${index + 1}: ${problem}`, {
+				description:
+					'From and To are whole seconds of work (at most 36000000), To is after From or 0 for no end, and Variable and Fixed are numbers.',
+			});
+		};
+		const seconds = (n: number) => Number.isInteger(n) && n >= 0 && n <= 36000000;
+		if (!seconds(row.from)) fail('From must be a whole number of seconds from 0 to 36000000');
+		if (row.to !== null && (!seconds(row.to) || row.to <= row.from)) fail('To must be a whole number of seconds after From, or 0 for no end');
+		if (!Number.isFinite(row.variable)) fail('Variable must be a number');
+		if (!Number.isFinite(row.fixed)) fail('Fixed must be a number');
+	});
+}
+
+/** DELETE: stop an invalid record ID (see idSegment) before the request. */
+async function checkRecordId(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	stopInvalidId.call(this, requestOptions);
+	return requestOptions;
+}
+
 async function prepareWriteBody(
 	this: IExecuteSingleFunctions,
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
 	const body = requestOptions.body as Record<string, unknown> | undefined;
 	const operation = `${this.getNodeParameter('resource')}.${this.getNodeParameter('operation')}`;
-	if (requestOptions.url?.split('/').includes(INVALID_ID)) {
-		throw new NodeOperationError(this.getNode(), 'The record ID must be a number or a path of its own collection, e.g. /projects/42', {
-			description: 'Only a number, or a path of the record\'s own collection, is accepted: Rentman would read a value such as 229x as record 229 and change that one.',
-		});
-	}
+	stopInvalidId.call(this, requestOptions);
+	checkRateFactors.call(this, body?.ratefactors);
 	const required = REQUIRED_BODY_FIELDS[operation];
 	for (const [key, label] of required ?? []) {
 		if (body?.[key] === undefined || body[key] === '') {
@@ -330,7 +366,17 @@ async function prepareWriteBody(
 	const oneOf = ONE_OF_BODY_FIELDS[operation];
 	if (oneOf && oneOf[0].every((key) => body?.[key] === undefined || body[key] === '')) {
 		throw new NodeOperationError(this.getNode(), `Rentman requires ${oneOf[1]}`, {
-			description: `Set ${oneOf[1]} (or both); Rentman rejects the request without either.`,
+			description: `Rentman rejects the request without ${oneOf[1]}.`,
+		});
+	}
+	if (
+		operation === 'project.addFunctionFromDefault' &&
+		body?.projectfunctiongroup !== undefined &&
+		['usageperiod_start', 'usageperiod_projecttime'].some((key) => body[key] !== undefined && body[key] !== '')
+	) {
+		throw new NodeOperationError(this.getNode(), 'A Usage Period is not allowed together with a Project Function Group', {
+			description:
+				"Rentman refuses this combination: a function added to a group starts with the group's times. Set Usage Period From to Default, or leave out the group and change the times afterwards with Project Function → Change Times.",
 		});
 	}
 	for (const [key, label, example, lookup] of ID_FIELDS[operation] ?? []) {
@@ -402,6 +448,7 @@ async function checkLimit(
 	this: IExecuteSingleFunctions,
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
+	stopInvalidId.call(this, requestOptions);
 	const limit = Number((requestOptions.qs as IDataObject | undefined)?.limit);
 	if (limit > MAX_LIMIT) {
 		throw new NodeOperationError(this.getNode(), `Limit must be ${MAX_LIMIT} or less`, {
@@ -417,7 +464,8 @@ export function withWriteHooks(properties: INodeProperties[]): INodeProperties[]
 		for (const option of prop.options ?? []) {
 			const op = option as { routing?: NonNullable<INodeProperties['routing']> };
 			const method = op.routing?.request?.method ?? 'GET';
-			const hook = method === 'POST' || method === 'PUT' ? prepareWriteBody : method === 'GET' ? checkLimit : undefined;
+			const hook =
+				method === 'POST' || method === 'PUT' ? prepareWriteBody : method === 'GET' ? checkLimit : method === 'DELETE' ? checkRecordId : undefined;
 			if (!hook || !op.routing) continue;
 			const preSend = op.routing.send?.preSend ?? [];
 			// The option objects are module-level, so every `new Rentman()` passes here again.

@@ -33,7 +33,17 @@ function withOperations(
 		a.name.localeCompare(b.name),
 	);
 	const idField = built.fields.find((field) => field.name === `${resourceValue}Id`);
-	(idField?.displayOptions?.show?.operation as string[] | undefined)?.push(...idOperations);
+	const apiPath = /^=\/([a-z]+)\//.exec(String(idField?.routing?.request?.url ?? ''))?.[1];
+	if (idField && apiPath && idOperations.length) {
+		// Same parameter as Get, but an ID or a path is accepted (like the module functions) and anything else
+		// is stopped before the request.
+		built.fields.push({
+			...idField,
+			displayOptions: { show: { resource: [resourceValue], operation: idOperations } },
+			description: `ID (42) or path (/${apiPath}/42) of the record`,
+			routing: { request: { url: `=/${apiPath}/${idSegment(apiPath, idField.name)}` } },
+		});
+	}
 	built.fields.push(...fields);
 	return built;
 }
@@ -90,7 +100,10 @@ export function periodFields(
 	label: string,
 	choice: INodeProperties,
 ): INodeProperties[] {
-	const show = (value: string) => ({ show: { resource: [resourceValue], operation: [operation], [choice.name]: [value] } });
+	// The fields also inherit the selector's own conditions, so a hidden selector's saved value never shows them.
+	const show = (value: string) => ({
+		show: { ...choice.displayOptions?.show, resource: [resourceValue], operation: [operation], [choice.name]: [value] },
+	});
 	return [
 		choice,
 		{
@@ -354,7 +367,7 @@ withOperations(
 	'projectEquipment',
 	[
 		{
-			name: 'Add To Combination',
+			name: 'Add to Combination',
 			value: 'addToCombination',
 			action: 'Add equipment to a planned combination',
 			description: 'Add equipment to a combination planned in a project (API v1.22.0). The line follows the combination\'s times, has factor 0 and gets the quantity times the combination\'s quantity.',
@@ -363,7 +376,7 @@ withOperations(
 		{
 			name: 'Change Times',
 			value: 'changeTimes',
-			action: 'Link a project equipment line to a project time',
+			action: 'Change the times of a project equipment line',
 			description: 'Link the usage and/or plan period of a project equipment line to a project time (API v1.22.0). Refused for combination content and comment lines.',
 			routing: { request: { method: 'POST', url: `=/projectequipment/${idSegment('projectequipment', 'projectEquipmentId')}/:changeTimes` }, output: dataOutput },
 		},
@@ -1362,8 +1375,8 @@ withOperations(
 			required: true,
 			displayOptions: { show: { resource: ['crewRate'], operation: ['create'] } },
 			default: '',
-			description: 'The ID of the crew member',
-			routing: { request: { url: '=/crew/{{$value}}/crewrates' } },
+			description: 'ID (42) or path (/crew/42) of the crew member',
+			routing: { request: { url: `=/crew/${idSegment('crew', 'crewId')}/crewrates` } },
 		},
 		{
 			displayName: 'Cost Rate (Path)',

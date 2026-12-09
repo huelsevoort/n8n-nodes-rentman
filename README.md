@@ -73,18 +73,18 @@ npm install n8n-nodes-rentman
 | **Contacts** | Contact ✏️ | Create, Delete, Get, Get Many, Update |
 | | Contact Person ✏️ | Create, Delete, Get, Get Many, Get For Parent, Update |
 | **Projects** | Project ✏️ | Add Function From Default, Cancel, Create, Create From Template, Get, Get Many, Reserve Equipment, Set Client, Set Location, Set Status, Set Type, Update |
-| | Subproject ✏️ | Cancel, Create, Get, Get Many, Get For Parent, Put In Planning, Set In Financial, Set Location, Set Status, Take Out Of Planning, Update |
+| | Subproject ✏️ | Cancel, Create, Get, Get Many, Get For Parent, Put In Planning, Set In Financial, Set Location, Set Status, Take Out of Planning, Update |
 | | Contract | Get, Get Many, Get For Parent |
 | | Quote | Get, Get Many, Get For Parent |
 | | Project Crew | Get, Get Many, Get For Parent |
-| | Project Equipment ✏️ | Add To Combination, Change Times, Delete, Get, Get Many, Get For Parent, Update |
+| | Project Equipment ✏️ | Add to Combination, Change Times, Delete, Get, Get Many, Get For Parent, Update |
 | | Project Equipment Group ✏️ | Add Equipment, Create, Delete, Get, Get Many, Get For Parent, Update |
 | | Project Function ✏️ | Change Times, Create, Get, Get Many, Get For Parent, Update |
 | | Project Function Group ✏️ | Create, Get, Get Many, Get For Parent |
 | | Project Request ✏️ | Create, Delete, Get, Get Many, Update |
+| | Project Request Equipment ✏️ | Create, Delete, Get, Get Many, Get For Parent, Update |
 | | Project Time ✏️ | Create, Delete, Get, Get Connected Items, Get Many, Get For Parent |
 | | Default Function | Get, Get Many |
-| | Project Request Equipment ✏️ | Create, Delete, Get, Get Many, Get For Parent, Update |
 | | Project Type | Get, Get Many |
 | | Project Vehicle | Get, Get Many, Get For Parent |
 | **Crew & HR** | Crew | Get, Get Many |
