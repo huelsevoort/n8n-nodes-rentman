@@ -172,9 +172,42 @@ const DATE_KEYS: Record<string, string[]> = {
  * date fields it documents only as strings but returns and validates as date-times). */
 const DATE_TIME_KEYS = new Set([
 	'completed_at', 'date', 'deadline', 'end', 'expiry_notification_date', 'in', 'inspection_date', 'last_updated',
-	'moment', 'mutation_date', 'out', 'planperiod_end', 'planperiod_start', 'purchasedate', 'recureind',
-	'recurrence_enddate', 'reviewed_on', 'start', 'usageperiod_end', 'usageperiod_start',
+	'moment', 'mutation_date', 'out', 'planningperiod_end', 'planningperiod_start', 'planperiod_end',
+	'planperiod_start', 'purchasedate', 'recureind', 'recurrence_enddate', 'reviewed_on', 'start', 'usageperiod_end',
+	'usageperiod_start',
 ]);
+
+/**
+ * Module functions of API v1.22.0 take a period as an object: `{start, end}` or `{projecttime}`. The node
+ * collects them as flat body keys (`usageperiod_start`, `usageperiod_end`, `usageperiod_projecttime`, and the
+ * same for `planningperiod`), which prepareWriteBody turns into that object, keyed by resource.operation.
+ */
+const PERIOD_OPERATIONS = new Set([
+	'project.addFunctionFromDefault',
+	'projectEquipment.changeTimes',
+	'projectEquipmentGroup.addEquipment',
+	'projectFunction.changeTimes',
+]);
+const PERIODS: Array<[key: string, label: string]> = [
+	['usageperiod', 'Usage Period'],
+	['planningperiod', 'Plan Period'],
+];
+
+/**
+ * Body expression for the Rate Factors fixed collection (API v1.22.0 `ratefactors`): each row becomes
+ * {from, to, variable, fixed}; To 0 or empty means "no end" and is sent as null. Without rows the key is
+ * left out, so Rate → Update keeps the current factors.
+ */
+export const RATE_FACTORS =
+	'={{ (rows => rows.length ? rows.map(f => ({ from: Number(f.from ?? 0), to: (n => n === 0 || n === 2147483647 ? null : n)(Number(f.to ?? 0)), variable: Number(f.variable ?? 0), fixed: Number(f.fixed ?? 0) })) : undefined)(Array.isArray($value?.factor) ? $value.factor : []) }}';
+
+/**
+ * Body expression for a list of record IDs (Equipment → Get Availability): "12, 13" or "/equipment/12,
+ * /equipment/13" becomes [12, 13]; anything else becomes NaN, which prepareWriteBody stops.
+ */
+export function toIdList(collection: string): string {
+	return `={{ String($value ?? "").split(",").map(s => s.trim()).filter(s => s !== "").map(s => /^(\\/${collection}\\/)?\\d+$/.test(s) ? Number(s.split("/").pop()) : NaN) }}`;
+}
 
 /**
  * Body fields Rentman requires that live in an optional collection (to keep 26.5.0 workflows
@@ -188,12 +221,42 @@ export const REQUIRED_BODY_FIELDS: Record<string, Array<[key: string, label: str
 		['planperiod_start', 'Additional Fields → Plan Period Start'],
 		['planperiod_end', 'Additional Fields → Plan Period End'],
 	],
+	'crewRate.addCustomRate': [['ratefactors', 'Rate Factors']],
+	'rate.create': [['ratefactors', 'Rate Factors']],
+};
+
+/**
+ * Operations that need at least one of several optional body keys, keyed by resource.operation:
+ * [keys, label]. Project Equipment → Change Times without any period is answered with HTTP 400
+ * "Give a usage period, a planning period or both" (API v1.22.0, tested with curl).
+ */
+export const ONE_OF_BODY_FIELDS: Record<string, [keys: string[], label: string]> = {
+	'projectEquipment.changeTimes': [['usageperiod_projecttime', 'planningperiod_projecttime'], 'Options → Usage Period Project Time or Plan Period Project Time'],
+	'projectFunction.changeTimes': [['usageperiod_start', 'usageperiod_projecttime'], 'a Usage Period (Start and End, or a Project Time)'],
 };
 
 /** Body keys of module functions that take a toId() link, keyed by resource.operation:
  * [key, label, example path, where to look the IDs up]. Optional keys are only checked when set. */
 const ID_FIELDS: Record<string, Array<[key: string, label: string, example: string, lookup: string]>> = {
-	'project.createFromTemplate': [['template', 'Project Template', '/projecttemplates/13', 'Project Template → Get Many']],
+	'crewRate.setDefaultRate': [['crewrate', 'Crew Rate', '/crewrates/9', 'Crew Rate → Get For Parent']],
+	'equipment.getAvailability': [['stocklocation', 'Stock Location', '/stocklocations/1', 'Stock Location → Get Many']],
+	'project.addFunctionFromDefault': [
+		['subproject', 'Subproject', '/subprojects/5', 'Subproject → Get For Parent'],
+		['defaultfunction', 'Default Function', '/defaultfunctions/2', 'Default Function → Get Many'],
+		['projectfunctiongroup', 'Project Function Group', '/projectfunctiongroups/4', 'Project Function Group → Get For Parent'],
+	],
+	'project.createFromTemplate': [
+		['template', 'Project Template', '/projecttemplates/13', 'Project Template → Get Many'],
+		['account_manager', 'Account Manager', '/crew/33', 'Crew → Get Many'],
+	],
+	'project.setStatus': [['status', 'Status', '/statuses/3', 'Status → Get Many']],
+	'projectEquipment.addToCombination': [['equipment', 'Equipment', '/equipment/12', 'Equipment → Get Many']],
+	'projectEquipmentGroup.addEquipment': [
+		['equipment', 'Equipment', '/equipment/12', 'Equipment → Get Many'],
+		['ledger', 'Ledger', '/ledgercodes/2', 'Ledger Code → Get Many'],
+		['ledger_debit', 'Debit Ledger', '/ledgercodes/2', 'Ledger Code → Get Many'],
+	],
+	'subproject.setStatus': [['status', 'Status', '/statuses/3', 'Status → Get Many']],
 	'project.setClient': [['client', 'Client', '/contacts/12', 'Contact → Get Many'], ['contact_person', 'Contact Person', '/contactpersons/7', 'Contact Person → Get For Parent']],
 	'project.setLocation': [['location', 'Location', '/contacts/12', 'Contact → Get Many'], ['contact_person', 'Contact Person', '/contactpersons/7', 'Contact Person → Get For Parent']],
 	'project.setType': [['type', 'Project Type', '/projecttypes/3', 'Project Type → Get Many']],
@@ -204,7 +267,85 @@ const ID_FIELDS: Record<string, Array<[key: string, label: string, example: stri
 const PATH_FIELDS: Record<string, Array<[key: string, label: string, example: string, lookup: string]>> = {
 	'project.create': [['account_manager', 'Account Manager', '/crew/33', 'Crew → Get Many']],
 	'project.update': [['account_manager', 'Account Manager', '/crew/33', 'Crew → Get Many']],
+	'crewRate.create': [['cost_rate', 'Cost Rate', '/rates/541', 'Rate → Get Many']],
+	'projectEquipment.update': [
+		['ledger', 'Ledger', '/ledgercodes/2', 'Ledger Code → Get Many'],
+		['ledger_debit', 'Debit Ledger', '/ledgercodes/2', 'Ledger Code → Get Many'],
+	],
+	'projectEquipmentGroup.create': [['subproject', 'Subproject', '/subprojects/5', 'Subproject → Get For Parent']],
+	'projectEquipmentGroup.update': [['subproject', 'Subproject', '/subprojects/5', 'Subproject → Get For Parent']],
+	'projectFunction.update': [
+		['cost_rate', 'Cost Rate', '/rates/541', 'Rate → Get Many'],
+		['price_rate', 'Price Rate', '/rates/541', 'Rate → Get Many'],
+	],
+	'projectTime.create': [['subproject', 'Subproject', '/subprojects/5', 'Subproject → Get For Parent']],
 };
+
+/** Turns the flat period keys of PERIOD_OPERATIONS into Rentman's `{start, end}` or `{projecttime}` object. */
+function collectPeriods(this: IExecuteSingleFunctions, body: Record<string, unknown>): void {
+	const empty = (v: unknown) => v === undefined || v === null || v === '';
+	for (const [key, label] of PERIODS) {
+		const start = body[`${key}_start`];
+		const end = body[`${key}_end`];
+		const projectTime = body[`${key}_projecttime`];
+		delete body[`${key}_start`];
+		delete body[`${key}_end`];
+		delete body[`${key}_projecttime`];
+		if (!empty(projectTime)) {
+			if (typeof projectTime !== 'number' || !Number.isInteger(projectTime) || projectTime <= 0) {
+				throw new NodeOperationError(this.getNode(), `${label} → Project Time must be an ID or a path such as /projecttimes/7`, {
+					description: 'Rentman takes a project time only as its ID (listed under Project Time → Get For Parent); a path is sent as its ID.',
+				});
+			}
+			body[key] = { projecttime: projectTime };
+		} else if (!empty(start) || !empty(end)) {
+			if (empty(start) || empty(end)) {
+				throw new NodeOperationError(this.getNode(), `${label} needs both a start and an end`, {
+					description: `Set both the start and the end of the ${label.toLowerCase()}.`,
+				});
+			}
+			body[key] = { start, end };
+		}
+	}
+}
+
+function stopInvalidId(this: IExecuteSingleFunctions, requestOptions: IHttpRequestOptions): void {
+	if (requestOptions.url?.split('/').includes(INVALID_ID)) {
+		throw new NodeOperationError(this.getNode(), 'The record ID must be a number or a path of its own collection, e.g. /projects/42', {
+			description: 'Only a number, or a path of the record\'s own collection, is accepted: Rentman would read a value such as 229x as record 229 and change that one.',
+		});
+	}
+}
+
+/**
+ * Rate Factors (Rate → Create / Update, Crew Rate → Add Custom Rate): From and To are whole seconds of work up to
+ * 36000000, To after From (or no end), Variable and Fixed numbers. Stops what Rentman would answer with HTTP 400.
+ */
+function checkRateFactors(this: IExecuteSingleFunctions, factors: unknown): void {
+	if (!Array.isArray(factors)) return;
+	factors.forEach((row: { from: number; to: number | null; variable: number; fixed: number }, index) => {
+		const fail = (problem: string) => {
+			throw new NodeOperationError(this.getNode(), `Rate Factors, row ${index + 1}: ${problem}`, {
+				description:
+					'From and To are whole seconds of work (at most 36000000), To is after From or 0 for no end, and Variable and Fixed are numbers.',
+			});
+		};
+		const seconds = (n: number) => Number.isInteger(n) && n >= 0 && n <= 36000000;
+		if (!seconds(row.from)) fail('From must be a whole number of seconds from 0 to 36000000');
+		if (row.to !== null && (!seconds(row.to) || row.to <= row.from)) fail('To must be a whole number of seconds after From, or 0 for no end');
+		if (!Number.isFinite(row.variable)) fail('Variable must be a number');
+		if (!Number.isFinite(row.fixed)) fail('Fixed must be a number');
+	});
+}
+
+/** DELETE: stop an invalid record ID (see idSegment) before the request. */
+async function checkRecordId(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	stopInvalidId.call(this, requestOptions);
+	return requestOptions;
+}
 
 async function prepareWriteBody(
 	this: IExecuteSingleFunctions,
@@ -212,11 +353,8 @@ async function prepareWriteBody(
 ): Promise<IHttpRequestOptions> {
 	const body = requestOptions.body as Record<string, unknown> | undefined;
 	const operation = `${this.getNodeParameter('resource')}.${this.getNodeParameter('operation')}`;
-	if (requestOptions.url?.split('/').includes(INVALID_ID)) {
-		throw new NodeOperationError(this.getNode(), 'Project ID / Subproject ID must be a number or a path of its own collection, e.g. /projects/42', {
-			description: 'Only a number, or a path of the record\'s own collection, is accepted: Rentman would read a value such as 229x as record 229 and change that one.',
-		});
-	}
+	stopInvalidId.call(this, requestOptions);
+	checkRateFactors.call(this, body?.ratefactors);
 	const required = REQUIRED_BODY_FIELDS[operation];
 	for (const [key, label] of required ?? []) {
 		if (body?.[key] === undefined || body[key] === '') {
@@ -224,6 +362,22 @@ async function prepareWriteBody(
 				description: `Set ${label}; Rentman rejects the request without it.`,
 			});
 		}
+	}
+	const oneOf = ONE_OF_BODY_FIELDS[operation];
+	if (oneOf && oneOf[0].every((key) => body?.[key] === undefined || body[key] === '')) {
+		throw new NodeOperationError(this.getNode(), `Rentman requires ${oneOf[1]}`, {
+			description: `Rentman rejects the request without ${oneOf[1]}.`,
+		});
+	}
+	if (
+		operation === 'project.addFunctionFromDefault' &&
+		body?.projectfunctiongroup !== undefined &&
+		['usageperiod_start', 'usageperiod_projecttime'].some((key) => body[key] !== undefined && body[key] !== '')
+	) {
+		throw new NodeOperationError(this.getNode(), 'A Usage Period is not allowed together with a Project Function Group', {
+			description:
+				"Rentman refuses this combination: a function added to a group starts with the group's times. Set Usage Period From to Default, or leave out the group and change the times afterwards with Project Function → Change Times.",
+		});
 	}
 	for (const [key, label, example, lookup] of ID_FIELDS[operation] ?? []) {
 		if (body?.[key] === undefined) continue;
@@ -252,6 +406,14 @@ async function prepareWriteBody(
 			description: `Rentman takes ${label} as a path of that collection (IDs are listed under ${lookup}); an ID is sent as its path.`,
 		});
 	}
+	if (operation === 'equipment.getAvailability') {
+		const ids = body?.equipment;
+		if (!Array.isArray(ids) || !ids.length || ids.length > 25 || ids.some((id) => typeof id !== 'number' || !Number.isInteger(id) || id <= 0)) {
+			throw new NodeOperationError(this.getNode(), 'Equipment IDs must be 1 to 25 IDs or paths, separated by commas, e.g. 12, /equipment/13', {
+				description: 'Rentman looks up at most 25 pieces of equipment per request. IDs are listed under Equipment → Get Many.',
+			});
+		}
+	}
 	if (body && typeof body === 'object' && !Array.isArray(body)) {
 		const timeZone = this.getTimezone();
 		const dateKeys = DATE_KEYS[operation] ?? [];
@@ -263,6 +425,7 @@ async function prepareWriteBody(
 			if (typeof value !== 'string') continue;
 			body[key] = isDate ? toLocalDate(value, timeZone) : withUtcOffset(value, timeZone);
 		}
+		if (PERIOD_OPERATIONS.has(operation)) collectPeriods.call(this, body);
 	}
 	// With no optional field filled in, n8n sends no body at all (an empty object is dropped too),
 	// which Rentman rejects with "Unknown error parsing request body". A literal "{}" is accepted.
@@ -285,6 +448,7 @@ async function checkLimit(
 	this: IExecuteSingleFunctions,
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
+	stopInvalidId.call(this, requestOptions);
 	const limit = Number((requestOptions.qs as IDataObject | undefined)?.limit);
 	if (limit > MAX_LIMIT) {
 		throw new NodeOperationError(this.getNode(), `Limit must be ${MAX_LIMIT} or less`, {
@@ -300,7 +464,8 @@ export function withWriteHooks(properties: INodeProperties[]): INodeProperties[]
 		for (const option of prop.options ?? []) {
 			const op = option as { routing?: NonNullable<INodeProperties['routing']> };
 			const method = op.routing?.request?.method ?? 'GET';
-			const hook = method === 'POST' || method === 'PUT' ? prepareWriteBody : method === 'GET' ? checkLimit : undefined;
+			const hook =
+				method === 'POST' || method === 'PUT' ? prepareWriteBody : method === 'GET' ? checkLimit : method === 'DELETE' ? checkRecordId : undefined;
 			if (!hook || !op.routing) continue;
 			const preSend = op.routing.send?.preSend ?? [];
 			// The option objects are module-level, so every `new Rentman()` passes here again.

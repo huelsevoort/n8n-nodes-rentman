@@ -99,6 +99,15 @@ const contactPersonBodyFields: INodeProperties['options'] = [
 		routing: { request: { body: { custom: "={{ typeof $value === 'string' ? JSON.parse($value || '{}') : $value }}" } } },
 	},
 	{
+		displayName: 'Description',
+		name: 'description',
+		type: 'string',
+		typeOptions: { rows: 3 },
+		default: '',
+		description: 'Context about this record for colleagues and AI agents (API v1.22.0)',
+		routing: { request: { body: { description: '={{ $value }}' } } },
+	},
+	{
 		displayName: 'Email',
 		name: 'email',
 		type: 'string',

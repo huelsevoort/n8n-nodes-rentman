@@ -107,6 +107,15 @@ const taskBodyFields: INodeProperties[] = [
 		routing: { request: { body: { deadline_relative_offset_unit: '={{ $value }}' } } },
 	},
 	{
+		displayName: 'Deadline Relative Project Time (Path)',
+		name: 'deadline_relative_time_period',
+		type: 'string',
+		default: '',
+		placeholder: '/projecttimes/1',
+		description: 'Project time the deadline is relative to, with Deadline Type Relative to Project Time (API v1.22.0). Project times are listed under Project Time → Get For Parent.',
+		routing: { request: { body: { deadline_relative_time_period: '={{ $value }}' } } },
+	},
+	{
 		displayName: 'Deadline Type',
 		name: 'deadline_type',
 		type: 'options',

@@ -1,5 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
-import { customQueryParamsField, rentmanPagination } from './shared';
+import { customQueryParamsField, rentmanPagination, toId, toIdList } from './shared';
 
 export const equipmentOperations: INodeProperties[] = [
 	{
@@ -53,6 +53,16 @@ export const equipmentOperations: INodeProperties[] = [
 				},
 			},
 			{
+				name: 'Get Availability',
+				value: 'getAvailability',
+				action: 'Get the availability of equipment',
+				description: 'Get how much of each piece of equipment is available per stock location during a period (API v1.22.0). Rentman limits this endpoint more strictly than the general rate limit.',
+				routing: {
+					request: { method: 'POST', url: '/equipment/:getAvailability' },
+					output: { postReceive: [{ type: 'rootProperty', properties: { property: 'data' } }] },
+				},
+			},
+			{
 				name: 'Get Many',
 				value: 'getAll',
 				action: 'Get many equipment items',
@@ -97,6 +107,57 @@ export const equipmentOperations: INodeProperties[] = [
 ];
 
 export const equipmentFields: INodeProperties[] = [
+	// ─── GET AVAILABILITY (API v1.22.0) ──────────────────────────────────────
+	{
+		displayName: 'Equipment IDs',
+		name: 'equipmentIds',
+		type: 'string',
+		required: true,
+		displayOptions: { show: { resource: ['equipment'], operation: ['getAvailability'] } },
+		default: '',
+		placeholder: '12, 13, /equipment/14',
+		description: 'IDs or paths of the equipment to look up, separated by commas, at most 25. Paths are sent as IDs.',
+		routing: { request: { body: { equipment: toIdList('equipment') } } },
+	},
+	{
+		displayName: 'Start',
+		name: 'start',
+		type: 'dateTime',
+		required: true,
+		displayOptions: { show: { resource: ['equipment'], operation: ['getAvailability'] } },
+		default: '',
+		description: 'Start of the period',
+		routing: { request: { body: { start: '={{ $value }}' } } },
+	},
+	{
+		displayName: 'End',
+		name: 'end',
+		type: 'dateTime',
+		required: true,
+		displayOptions: { show: { resource: ['equipment'], operation: ['getAvailability'] } },
+		default: '',
+		description: 'End of the period: after the start and at most 3 months later',
+		routing: { request: { body: { end: '={{ $value }}' } } },
+	},
+	{
+		displayName: 'Options',
+		name: 'options',
+		type: 'collection',
+		placeholder: 'Add Option',
+		displayOptions: { show: { resource: ['equipment'], operation: ['getAvailability'] } },
+		default: {},
+		options: [
+			{
+				displayName: 'Stock Location',
+				name: 'stocklocation',
+				type: 'string',
+				default: '',
+				placeholder: '/stocklocations/1',
+				description: 'ID or path of the stock location. Without it every active stock location is returned.',
+				routing: { request: { body: { stocklocation: toId('stocklocations', true) } } },
+			},
+		],
+	},
 	{
 		displayName: 'Equipment ID',
 		name: 'equipmentId',
@@ -427,6 +488,15 @@ export const equipmentFields: INodeProperties[] = [
 				default: '',
 				description: 'Equipment group the item is placed in automatically when planning',
 				routing: { request: { body: { defaultgroup: '={{ $value }}' } } },
+			},
+			{
+				displayName: 'Description',
+				name: 'description',
+				type: 'string',
+				typeOptions: { rows: 3 },
+				default: '',
+				description: 'Context about this record for colleagues and AI agents (API v1.22.0)',
+				routing: { request: { body: { description: '={{ $value }}' } } },
 			},
 			{
 				displayName: 'Empty Weight',

@@ -30,13 +30,44 @@ for (const c of cases) {
 	if (needsId && !e.path.includes('101')) problems.push(`ID not in path ${e.path}`);
 	// Rentman rejects a write without a body, so even a write without optional fields must send an object ({}).
 	if (['POST', 'PUT'].includes(c.method) && (e.body === null || typeof e.body !== 'object' || Array.isArray(e.body))) problems.push('no JSON object body');
+	// Periods of the API v1.22.0 module functions are sent as objects ({start, end} or {projecttime}) built
+	// from flat keys; flatten them back so the checks below find each field under its own key.
+	const body = e.body && typeof e.body === 'object' ? { ...e.body } : e.body;
+	if (body && typeof body === 'object') {
+		for (const k of ['usageperiod', 'planningperiod']) {
+			const v = body[k];
+			if (!v || typeof v !== 'object' || !c.expect.some((x) => x.key === `${k}_start` || x.key === `${k}_projecttime`)) continue;
+			for (const part of ['start', 'end', 'projecttime']) if (part in v) body[`${k}_${part}`] = v[part];
+		}
+	}
 	for (const x of c.expect) {
+		// Rate Factors: one row per entry of the fixed collection, To 0 sent as null.
+		if (x.fixed) {
+			const rows = Object.values(x.value || {}).flat();
+			const want = rows.map((f) => ({ from: Number(f.from ?? 0), to: f.to ? Number(f.to) : null, variable: Number(f.variable ?? 0), fixed: Number(f.fixed ?? 0) }));
+			const got = (body || {})[x.key];
+			if (JSON.stringify(got) !== JSON.stringify(want)) problems.push(`${x.field}: sent ${JSON.stringify(got)} expected ${JSON.stringify(want)}`);
+			continue;
+		}
+		// Received Note → Handled: true is sent as the current time, false as null.
+		if (/\$now\.toISO\(\)/.test(x.expr || '')) {
+			const got = (body || {})[x.key];
+			if (x.value ? !/^\d{4}-\d\d-\d\dT.*[+-]\d\d:\d\d$/.test(String(got)) : got !== null) problems.push(`${x.field}: sent ${JSON.stringify(got)} for ${x.value}`);
+			continue;
+		}
+		// Lists of IDs: "101, /equipment/102" is sent as [101, 102].
+		if (x.in === 'body' && /\.split\(","\)/.test(x.expr || '')) {
+			const want = String(x.value).split(',').map((s) => Number(s.trim().split('/').pop()));
+			const got = (body || {})[x.key];
+			if (JSON.stringify(got) !== JSON.stringify(want)) problems.push(`${x.field}: sent ${JSON.stringify(got)} expected ${JSON.stringify(want)}`);
+			continue;
+		}
 		if (x.in === 'url') {
 			const want = x.expr.replace(/^=/, '').replace(/\{\{\s*\$value\s*\}\}/g, String(x.value));
 			if (!want.includes('{{') && e.path !== want) problems.push(`path ${e.path} != ${want}`);
 			continue;
 		}
-		const bag = x.in === 'qs' ? e.query || {} : e.body || {};
+		const bag = x.in === 'qs' ? e.query || {} : body || {};
 		if (x.dynamic || x.nested) {
 			if (x.key === 'custom_3' && bag.custom_3 !== 'cq_value') problems.push('custom query param missing');
 			continue;
