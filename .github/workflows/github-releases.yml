@@ -1,0 +1,40 @@
+name: GitHub releases
+
+# Creates the git tag and GitHub release of every npm version that has none yet, on the commit
+# npm records the version was published from (see .github/scripts/sync-github-releases.mjs).
+# Runs after every publish run and on pushes to main, so releases no longer depend on someone
+# pushing a tag. Tags created here use GITHUB_TOKEN and therefore do not start publish.yml.
+on:
+  workflow_run:
+    workflows: ["Publish to npm"]
+    types: [completed]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: github-releases
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+
+      - name: Create missing tags and releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/sync-github-releases.mjs
