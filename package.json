@@ -29,8 +29,8 @@
     "build": "tsc && gulp build:icons",
     "dev": "tsc --watch",
     "format": "prettier nodes credentials --write",
-    "lint": "eslint --ext .ts nodes credentials",
-    "lint:fix": "eslint --ext .ts --fix nodes credentials",
+    "lint": "eslint nodes credentials",
+    "lint:fix": "eslint --fix nodes credentials",
     "prepublishOnly": "npm run build && npm run lint",
     "test": "npm run build && node --test test/unit/*.test.js"
   },
@@ -52,8 +52,8 @@
     "@types/node": "^20.0.0",
     "@typescript-eslint/eslint-plugin": "^8.57.2",
     "@typescript-eslint/parser": "^8.57.2",
-    "eslint": "^8.57.1",
-    "eslint-plugin-n8n-nodes-base": "^1.16.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-n8n-nodes-base": "^2.0.0",
     "gulp": "^5.0.1",
     "prettier": "^3.3.2",
     "typescript": "^5.6.3"
