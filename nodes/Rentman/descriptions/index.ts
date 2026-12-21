@@ -109,4 +109,9 @@ export {
 	leaveTypeOperations, leaveTypeFields,
 	// Contracts
 	contractOperations, contractFields,
+	// API v1.22.0
+	defaultFunctionOperations, defaultFunctionFields,
+	projectTimeOperations, projectTimeFields,
+	receivedNoteOperations, receivedNoteFields,
+	taxSchemaOperations, taxSchemaFields,
 } from './LookupDescription';

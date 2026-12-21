@@ -71,7 +71,8 @@ for (const r of resources) {
 			if ((op.routing?.request?.method || 'GET') !== 'GET') continue;
 			const base = { resource: r.value, operation: op.value };
 			const props = d.properties.filter((p) => !['resource', 'operation'].includes(p.name) && p.displayOptions && visible(p, { ...base, returnAll: false }));
-			const idProp = props.find((p) => p.required && p.routing?.request?.url);
+			// The ID of a module function (Project Time → Get Connected Items) has no routing; the operation holds the URL.
+			const idProp = props.find((p) => p.required && p.routing?.request?.url) ?? props.find((p) => p.required && /Id$/.test(p.name));
 			const collUrl = op.routing?.request?.url || idProp?.routing.request.url;
 
 			// Workspace → Get Info (API v1.20.0): a single record without an ID.

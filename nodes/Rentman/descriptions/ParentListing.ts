@@ -24,6 +24,7 @@ const parentNames = {
 	purchaseorders: 'Purchase Order',
 	quotes: 'Quote',
 	rates: 'Rate',
+	receivednotes: 'Received Note',
 	repairs: 'Repair',
 	serialnumbers: 'Serial Number',
 	stocklocations: 'Stock Location',
@@ -37,7 +38,7 @@ const parentNames = {
 };
 type Parent = keyof typeof parentNames;
 
-/** Per node resource: the API collection and every parent type the API lists it under (Rentman API v1.16.0). */
+/** Per node resource: the API collection and every parent type the API lists it under (Rentman API v1.22.0). */
 export const parentListings: Record<string, { collection: string; parents: Parent[] }> = {
 	accessory: { collection: 'accessories', parents: ['equipment'] },
 	actualContent: { collection: 'actualcontent', parents: ['serialnumbers'] },
@@ -70,6 +71,7 @@ export const parentListings: Record<string, { collection: string; parents: Paren
 			'tasks',
 			'timeregistration',
 			'vehicles',
+			'receivednotes',
 		],
 	},
 	fileFolder: {
@@ -99,6 +101,7 @@ export const parentListings: Record<string, { collection: string; parents: Paren
 	projectFunction: { collection: 'projectfunctions', parents: ['projectfunctiongroups', 'projects'] },
 	projectFunctionGroup: { collection: 'projectfunctiongroups', parents: ['projects', 'subprojects'] },
 	projectRequestEquipment: { collection: 'projectrequestequipment', parents: ['projectrequests'] },
+	projectTime: { collection: 'projecttimes', parents: ['projects'] },
 	projectVehicle: { collection: 'projectvehicles', parents: ['projectfunctions', 'projects', 'subprojects'] },
 	quote: { collection: 'quotes', parents: ['projects'] },
 	rateFactor: { collection: 'ratefactors', parents: ['rates'] },

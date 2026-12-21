@@ -152,6 +152,15 @@ import {
 	// ── Workspace (v1.20.0) ───────────────────────────────────────────────────
 	workspaceFields,
 	workspaceOperations,
+	// ── API v1.22.0 ───────────────────────────────────────────────────────────
+	defaultFunctionFields,
+	defaultFunctionOperations,
+	projectTimeFields,
+	projectTimeOperations,
+	receivedNoteFields,
+	receivedNoteOperations,
+	taxSchemaFields,
+	taxSchemaOperations,
 } from './descriptions';
 
 export class Rentman implements INodeType {
@@ -198,12 +207,14 @@ export class Rentman implements INodeType {
 					{ name: 'Project Request Equipment', value: 'projectRequestEquipment', description: 'Equipment on project requests' },
 					{ name: 'Project Type', value: 'projectType', description: 'Project type definitions' },
 					{ name: 'Project Vehicle', value: 'projectVehicle', description: 'Vehicles on projects' },
+					{ name: 'Project Time', value: 'projectTime', description: 'Named times of a project that functions, equipment and tasks can follow' },
+					{ name: 'Default Function', value: 'defaultFunction', description: 'Default crew and transport functions, used by Project → Add Function From Default' },
 					{ name: 'Contract', value: 'contract', description: 'Project contracts' },
 					{ name: 'Quote', value: 'quote', description: 'Project quotes' },
 					// Crew & HR
 					{ name: 'Crew', value: 'crew', description: 'Crew members' },
 					{ name: 'Crew Availability', value: 'crewAvailability', description: 'Crew availability entries' },
-					{ name: 'Crew Rate', value: 'crewRate', description: 'Crew rate definitions' },
+					{ name: 'Crew Rate', value: 'crewRate', description: 'Cost rates linked to crew members' },
 					{ name: 'Appointment', value: 'appointment', description: 'Calendar appointments' },
 					{ name: 'Appointment Crew', value: 'appointmentCrew', description: 'Crew on appointments' },
 					{ name: 'Invitation', value: 'invitation', description: 'Crew invitations' },
@@ -248,12 +259,14 @@ export class Rentman implements INodeType {
 					// Rates & Pricing
 					{ name: 'Factor', value: 'factor', description: 'Price factors' },
 					{ name: 'Factor Group', value: 'factorGroup', description: 'Price factor groups' },
-					{ name: 'Rate', value: 'rate', description: 'Rate definitions' },
+					{ name: 'Rate', value: 'rate', description: 'Crew cost and price rates' },
 					{ name: 'Rate Factor', value: 'rateFactor', description: 'Rate factor combinations' },
 					{ name: 'Tax Class', value: 'taxClass', description: 'Tax class definitions' },
+					{ name: 'Tax Schema', value: 'taxSchema', description: 'Tax schemas of contacts and projects' },
 					{ name: 'Ledger Code', value: 'ledgerCode', description: 'Accounting ledger codes' },
 					// Misc
 					{ name: 'Extra Input Field', value: 'extraInputField', description: 'Custom field configurations' },
+					{ name: 'Received Note', value: 'receivedNote', description: 'Notes received by email' },
 					{ name: 'Status', value: 'status', description: 'Legacy combined project/warehouse status definitions' },
 					{ name: 'Project Status', value: 'projectStatus', description: 'Project lifecycle statuses (Inquiry, Concept, Option, Confirmed)' },
 					{ name: 'Project Template', value: 'projectTemplate', description: 'Project templates, used by Project → Create From Template' },
@@ -422,6 +435,16 @@ export class Rentman implements INodeType {
 			...vehicleFields,
 			...workspaceOperations,
 			...workspaceFields,
+
+			// ─── API v1.22.0 ───────────────────────────────────────────────────
+			...defaultFunctionOperations,
+			...defaultFunctionFields,
+			...projectTimeOperations,
+			...projectTimeFields,
+			...receivedNoteOperations,
+			...receivedNoteFields,
+			...taxSchemaOperations,
+			...taxSchemaFields,
 		])),
 	};
 }
