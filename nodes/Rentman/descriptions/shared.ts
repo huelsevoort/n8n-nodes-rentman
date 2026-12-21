@@ -546,7 +546,7 @@ export function expandField(): INodeProperties {
 		default: '',
 		placeholder: 'equipment,equipment.creator',
 		description:
-			'Comma-separated list of linkable fields to inline in the response instead of returning a path. Supports dot notation for nested expansion up to 3 levels (e.g. equipment,equipment.creator). Item, link, child and item-type custom fields (custom_N) can be expanded.',
+			'Comma-separated list of linkable fields to inline in the response instead of returning a path. Supports dot notation for nested expansion up to 3 levels (e.g. equipment,equipment.creator). Item, link, child and item-type custom fields (custom_N) can be expanded. The API token needs the read scope of every expanded item type; without it Rentman refuses the whole request with HTTP 403.',
 		displayOptions: {
 			show: {
 				operation: [

@@ -66,7 +66,7 @@ npm install n8n-nodes-rentman
 
 ## Supported Resources
 
-71 resources covering the full Rentman API v1.22.1: every one of its 367 operations, and every writable field except four that have no effect: Task Public and Received Note Classified (Rentman rejects every value), Crew Availability Last Updated/Last Updater and Stock Movement API Client (Rentman sets them itself). Resources marked **✏️** support write operations. **Get For Parent** lists the records of a parent through Rentman's sub-collection endpoints (e.g. the crew of a project or the payments of an invoice).
+71 resources covering the full Rentman API v1.23.0: every one of its 367 operations, and every writable field except four that have no effect: Task Public and Received Note Classified (Rentman rejects every value), Crew Availability Last Updated/Last Updater and Stock Movement API Client (Rentman sets them itself). Resources marked **✏️** support write operations. **Get For Parent** lists the records of a parent through Rentman's sub-collection endpoints (e.g. the crew of a project or the payments of an invoice).
 
 | Category | Resource | Operations |
 |---|---|---|
@@ -185,7 +185,7 @@ Item, link and child fields can be expanded, as can custom fields of an item typ
 
 ## Upgrading
 
-Workflows saved with 26.8.0 keep validating and keep every value they set after upgrading to 26.9.0; nothing was removed or renamed. Check the **26.9.0-1.22.1** section of [CHANGELOG.md](CHANGELOG.md).
+Workflows saved with 26.8.0 keep validating and keep every value they set after upgrading to 26.9.0; nothing was removed or renamed. Check the **26.9.0-1.23.0** section of [CHANGELOG.md](CHANGELOG.md).
 
 Workflows saved with 26.7.0 keep validating and keep every value they set after upgrading to 26.8.0; nothing was removed or renamed. Check the **26.8.0-1.21.0** section of [CHANGELOG.md](CHANGELOG.md).
 
