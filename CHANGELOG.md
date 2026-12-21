@@ -4,6 +4,11 @@ All notable changes to the **n8n-nodes-rentman** community node are documented i
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows a CalVer scheme `YY.Major.Minor-RentmanAPIVersion`.
 
+## [Unreleased]
+
+### Internal
+- New workflow `github-releases.yml` creates the git tag and GitHub release of every npm version that has none yet, on the commit npm records as its source (gitHead), with the version's CHANGELOG entry as release text. It runs after every publish run and on pushes to main. Tags created by it do not start publish.yml.
+
 ## [26.9.0-1.23.0] – 2026-12-21
 
 Tracks Rentman API **v1.23.0** (covers v1.22.0 and v1.22.1; Rentman never published v1.22.0 as a spec). The node offers all 367 operations of Rentman's OpenAPI spec 1.23.0, 40 of them new since 1.21.0. Spec 1.23.0 has the same operations and fields as 1.22.1; it only documents token scopes (see Changed).
