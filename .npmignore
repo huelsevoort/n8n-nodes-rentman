@@ -3,5 +3,5 @@ nodes/
 gulpfile.js
 tsconfig.json
 .eslintignore
-.eslintrc.js
+eslint.config.js
 .prettierrc.js
