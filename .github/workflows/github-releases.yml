@@ -6,7 +6,7 @@ name: GitHub releases
 # pushing a tag. Tags created here use GITHUB_TOKEN and therefore do not start publish.yml.
 on:
   workflow_run:
-    workflows: ['Publish to npm']
+    workflows: ["Publish to npm"]
     types: [completed]
   push:
     branches: [main]
@@ -32,7 +32,7 @@ jobs:
 
       - uses: actions/setup-node@v5
         with:
-          node-version: '24'
+          node-version: "24"
 
       - name: Create missing tags and releases
         env:
