@@ -6,7 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [26.9.1-1.23.0] – 2026-12-23
+
+No change to operations, fields or saved workflows. Fixes the finding for which n8n's verification held back 26.9.0-1.23.0.
+
+### Fixed
+- The node and the Rentman API credential now provide a light and a dark icon. On n8n's dark theme the symbol inside the orange tile was see-through and looked dark; it is now white, as on the light theme.
+
 ### Internal
+- `test/n8n-scan.sh`, which publish.yml runs before every publish, now also fails on warnings of n8n's scanner. The scanner passes a package that has warnings, but n8n's review does not.
 - New workflow `github-releases.yml` creates the git tag and GitHub release of every npm version that has none yet, on the commit npm records as its source (gitHead), with the version's CHANGELOG entry as release text. It runs after every publish run and on pushes to main. Tags created by it do not start publish.yml.
 
 ## [26.9.0-1.23.0] – 2026-12-21

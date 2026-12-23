@@ -10,7 +10,7 @@ export class RentmanApi implements ICredentialType {
 
 	displayName = 'Rentman API';
 
-	icon = 'file:rentman.svg' as const;
+	icon = { light: 'file:rentman.svg', dark: 'file:rentman.dark.svg' } as const;
 
 	documentationUrl = 'https://api.rentman.net/#section/Authentication';
 

@@ -167,7 +167,7 @@ export class Rentman implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Rentman',
 		name: 'rentman',
-		icon: 'file:rentman.svg',
+		icon: { light: 'file:rentman.svg', dark: 'file:rentman.dark.svg' },
 		group: ['input'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
