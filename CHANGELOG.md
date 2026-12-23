@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-## [26.9.1-1.23.0] – unreleased
+## [26.9.1-1.23.0] – 2026-12-23
 
 No change to operations, fields or saved workflows. Fixes the finding for which n8n's verification held back 26.9.0-1.23.0.
 
